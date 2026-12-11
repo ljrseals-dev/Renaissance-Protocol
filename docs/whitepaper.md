@@ -5,7 +5,8 @@
 **Document status:** RC1 engineering paper — implementation-aligned, not a security certification  
 **JavaScript reference:** `reference-js/`  
 **Native C++ runtime:** `engine-cpp/`  
-**Review branch:** `rc1.1-cpp-native-runtime`
+**Current review branch:** `rc1.3-cross-language-shamir-fixtures`  
+**Current review:** PR #5 is open and draft; the native C++ workflow passed, while the new JavaScript golden-vector test failed and is being corrected.
 
 ---
 
@@ -83,7 +84,7 @@ ctest --test-dir build/engine-cpp --output-on-failure
 
 The native target does **not** yet implement ML-KEM-768 heir escrow. That recovery route is currently implemented only in the JavaScript reference.
 
-The native Shamir share representation now uses `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` layout. Both implementations use GF(256) with polynomial x^8 + x^4 + x^3 + x + 1. The JavaScript implementation chooses a shuffled set of unique nonzero coordinates; the native implementation chooses distinct nonzero coordinates. Mathematical interoperability is intended, but cross-language golden fixtures and package/share round-trip tests remain required before interchangeability is treated as verified.
+The native Shamir share representation is intended to use `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` layout. Both implementations target GF(256) with polynomial x^8 + x^4 + x^3 + x + 1. The JavaScript implementation chooses a shuffled set of unique nonzero coordinates; the native implementation chooses distinct nonzero coordinates. RC1.3 adds a JavaScript golden-vector test, but its first CI execution failed: the candidate vector reconstructed `0x3d`, not the expected `0x42`. Therefore the fixture is not valid evidence of interoperability and the cross-language compatibility claim remains unverified. Corrected golden vectors and package/share round-trip tests are required before interchangeability can be claimed.
 
 The native runtime includes a bounded, versioned `RNPACK3` binary envelope for package metadata and signed shares, with strict decoding limits and malformed/trailing-input rejection. This is serialization framing, not encryption at rest. The API remains in-memory UTF-8; bounded streaming payload I/O, crash-safe storage, persistent key custody, native heir escrow, and a production service layer remain future work.
 
@@ -125,13 +126,13 @@ Native C++ API:
 - `verify_shares(package, shares, trusted_owner_public_key_hex)` checks the owner identity and each share.
 - `open_with_shares(package, shares, trusted_owner_public_key_hex)` reconstructs and decrypts the payload.
 
-The native and JavaScript APIs currently share the owner-manifest concept and AES-GCM AAD, but share encoding and heir support are not yet at parity.
+The native and JavaScript APIs share the owner-manifest concept and AES-GCM AAD. Share byte layout has been aligned in code, but cross-language share recovery has not yet been proven; heir support is not at parity.
 
 The owner-authenticated JavaScript API is intentionally incompatible with the earlier ephemeral-signer API. Preserve legacy recovery material and use the matching prior implementation for legacy packages; do not rewrite or discard those packages during migration.
 
 ## 6. Verification and reproducibility
 
-The following commands are defined but were **not run in the authoring environment** for this milestone:
+The following commands are defined but were **not run locally in the authoring environment** for this milestone:
 
 ```sh
 # Native C++
@@ -145,7 +146,7 @@ npm install
 npm test
 ```
 
-A GitHub Actions workflow has been added for the native C++ target. Its result must be checked on the exact pull-request head before treating the native tests as passed. The JavaScript dependency lockfile and test run remain outstanding.
+GitHub Actions on RC1.3 head `295077b71ce101983dbdde24e645bf86bfbd76e6` reported native C++ workflow run #14 (`48688926193`) **success**. JavaScript workflow run #1 (`48688926023`) **failed** at the new golden-vector assertion: actual recovered byte `0x3d`, expected `0x42`. Dependency installation succeeded and npm reported zero vulnerabilities for that install, but the JavaScript test suite did not pass. The repository still needs a committed dependency lockfile and a corrected, independently checked fixture.
 
 A passing test suite is regression evidence only. It does not prove cryptographic security, implementation parity, correct key custody, or production suitability.
 
@@ -153,12 +154,12 @@ A passing test suite is regression evidence only. It does not prove cryptographi
 
 1. Add native ML-KEM-768 using a maintained, reviewed implementation and test against published vectors.
 2. Define and test a stable package serialization format with strict size limits and versioning.
-3. Produce cross-language golden fixtures for package manifests, signatures, Shamir shares, and recovery.
+3. Correct and independently verify the Shamir golden vector; then produce cross-language fixtures for package manifests, signatures, shares, and complete recovery.
 4. Add authenticated owner-key enrollment, rotation, revocation, backup, and compromise recovery.
 5. Define authenticated custodian enrollment, quorum policy, audit logging, and release governance.
 6. Build the heartbeat service with authenticated heartbeats, trusted time, grace-period policy, and dispute handling.
 7. Pin and audit dependencies; generate and review lockfiles and software provenance.
-8. Run native and JavaScript tests, fuzz malformed inputs, and add interoperability and failure-injection tests.
+8. Restore a passing JavaScript suite, run native and JavaScript tests on the exact reviewed commit, fuzz malformed inputs, and add interoperability and failure-injection tests.
 9. Conduct independent cryptographic and application-security reviews.
 10. Complete deployment threat modeling, backup/restore exercises, and incident response procedures.
 
