@@ -17,7 +17,7 @@ struct Threat {
 
 static const Threat THREATS[] = {
     {"T1", "Ciphertext thief",          "payload",          "L1 one-time pad XOR; key never reused",                  Status::Implemented},
-    {"T2", "Payload tamperer",          "integrity",        "SHA-256 digest compared after decrypt (not a MAC)",      Status::Implemented},
+    {"T2", "Payload tamperer",          "integrity",        "unkeyed SHA-256 can be replaced; no authenticated integrity", Status::NotCovered},
     {"T3", "Quantum attacker on key",   "OTP key in transit","L2 ML-KEM wrap: needs liboqs, not in this core",          Status::NotCovered},
     {"T4", "Lockout (user lost)",       "availability",     "L3 Shamir 3-of-5 over GF(256), Lagrange recovery",       Status::Implemented},
     {"T5", "User incapacitated",        "availability",     "L4 grace + delay state calculation only; no VDF or release service", Status::Simulated},
