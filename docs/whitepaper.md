@@ -10,7 +10,7 @@
 
 ## Abstract
 
-The Renaissance Protocol explores a layered approach to protecting a payload against loss of its primary decryption key. A randomly generated content-encryption key protects the payload with AES-256-GCM. A threshold-sharing mechanism distributes recovery material among custodians. An optional heir escrow uses ML-KEM-768 to establish a shared secret with a designated heir key, then AES-GCM to protect a copy of the content key. Ed25519 signatures bind each share to the package envelope.
+The Renaissance Protocol explores a layered approach to protecting a payload against loss of its primary decryption key. A randomly generated content-encryption key protects the payload with AES-256-GCM. A threshold-sharing mechanism distributes recovery material among custodians. An optional heir escrow uses ML-KEM-768 to establish a shared secret with a designated heir key, then AES-GCM to protect a copy of the content key. Ed25519 owner signatures authenticate the package manifest and bind each share to that authenticated manifest.
 
 The implementation deliberately separates three ideas that are often conflated: confidentiality of the payload, recoverability through a threshold of custodians, and a separately governed heir-recovery route. A deterministic heartbeat-state helper is also provided, but it is not itself a monitoring or release service.
 
@@ -52,7 +52,7 @@ This binds an individual share to the package envelope and makes a share from an
 
 ### 2.3 Optional heir escrow
 
-When an heir ML-KEM-768 public key is supplied, the implementation encapsulates to that public key and obtains an ML-KEM shared secret. AES-256-GCM, with the same protocol AAD domain, encrypts the content key under that shared secret. The heir escrow record contains the KEM ciphertext and AES-GCM nonce/ciphertext.
+When an heir ML-KEM-768 public key is supplied, the implementation encapsulates to that public key and obtains an ML-KEM shared secret. AES-256-GCM, with the same protocol AAD domain, encrypts the content key under that shared secret. The heir escrow record contains the KEM ciphertext and AES-GCM nonce/ciphertext, plus an Ed25519 owner signature binding those fields to the package identifier and owner identity. The heir recovery path verifies this signature before attempting decapsulation, preventing silent escrow-record substitution.
 
 The heir path requires the matching ML-KEM private key. It decapsulates the KEM ciphertext, decrypts the escrowed content key, and then decrypts the payload. This is an independent recovery route: **the heir path does not require the custodians' Shamir shares**. Conversely, the Shamir recovery path does not require the heir private key. A deployment that intends to require both routes must enforce that policy in its external custody workflow; it is not the behavior of the current API.
 
@@ -84,7 +84,7 @@ The current reference implementation generates an ephemeral Ed25519 signing key 
 
 They do **not** establish the real-world identity of the package creator. An attacker able to replace the package, embedded signer key, and all shares together can create a new internally consistent package. The random package identifier does not solve this problem.
 
-A production design must add an independent trust anchor. Suitable design directions include:
+The owner public key supplied to verification is the independent trust anchor; the package's embedded key is only a claimed identity. Suitable design directions include:
 
 1. a long-lived owner signing key whose public key is provisioned or pinned through a trusted, authenticated channel; or
 2. a signed manifest whose digest is independently communicated and verified by custodians before accepting shares.
@@ -116,7 +116,7 @@ The protocol does not make a financial product, counterparty, transaction, or in
 
 The JavaScript reference implementation, C++ engine, and web UI are separate artifacts. Their existence in one repository does not prove feature parity. A passing JavaScript test suite does not establish that the C++ engine or browser UI implements the same cryptographic protocol.
 
-The current RC1 work is limited to the JavaScript reference path, its regression tests, and this paper. It does not constitute a release candidate certification or a production deployment.
+The current RC1 work adds a pinned Ed25519 owner identity to the JavaScript reference path, its regression tests, and this paper. The C++ engine and web UI remain separate and are not shown to have parity. It does not constitute a release candidate certification or a production deployment.
 
 ## 6. Verification and reproducibility
 
@@ -128,16 +128,16 @@ npm install
 npm test
 ```
 
-The expanded regression suite is intended to exercise all ten possible 3-of-5 combinations, heir recovery, wrong-heir rejection, insufficient shares, invalid and duplicate shares, cross-package replay, altered share bytes, package-envelope tampering, invalid threshold parameters, and Float state boundaries.
+The expanded regression suite is intended to exercise all ten possible 3-of-5 combinations, heir recovery, wrong-heir rejection, altered or forged heir escrow records, insufficient shares, invalid and duplicate shares, cross-package replay, altered share bytes, package-envelope tampering, invalid threshold parameters, and Float state boundaries.
 
-At the time this paper was updated, the suite had **not been executed in this environment**. The directory did not contain a package lockfile, so `npm ci` was not yet a reproducible installation path. A lockfile should be generated and reviewed in a network-enabled environment, dependencies audited, and tests run against the exact commit before treating the result as verified. No test pass is claimed here.
+At the time this paper was updated, the suite had **not been executed in this environment**. The owner-authentication tests include wrong-key rejection, manifest tampering, and a wholesale replacement package signed by an attacker key. The directory did not contain a package lockfile, so `npm ci` was not yet a reproducible installation path. A lockfile should be generated and reviewed in a network-enabled environment, dependencies audited, and tests run against the exact commit before treating the result as verified. No test pass is claimed here.
 
 A passing test suite is regression evidence only. It does not prove cryptographic security, correct key custody, or production suitability.
 
 ## 7. Required work before production consideration
 
-1. Establish an independently trusted owner/package signing identity and authenticated manifest format.
-2. Specify key enrollment, rotation, revocation, backup, and compromise recovery.
+1. Specify owner-key enrollment and pinning, key rotation, revocation, backup, and compromise recovery.
+2. Define authenticated custodian enrollment and distribution of the owner public key.
 3. Define custodian authorization, quorum policy, audit logging, and release governance.
 4. Specify heartbeat authenticity, clock authority, grace-period changes, and dispute handling.
 5. Pin dependency versions with a reviewed lockfile; record software provenance and perform dependency/security review.
@@ -146,7 +146,7 @@ A passing test suite is regression evidence only. It does not prove cryptographi
 8. Demonstrate parity—or explicitly document non-parity—between JavaScript, C++, and web implementations.
 9. Complete deployment-specific threat modeling, operational exercises, backup/restore tests, and incident response procedures.
 
-## 8. References
+## 8. API changes in this milestone\n\n- `generateOwnerKeys()` returns an Ed25519 owner key pair. Store `secretKey` offline; distribute `publicKey` out of band.\n- `seal(text, heirPublicKeyHex, { ownerSecretKeyHex, threshold, shares })` requires the owner secret key and signs the optional heir escrow record.\n- `verifyShares(pkg, shares, trustedOwnerPublicKeyHex)` verifies the manifest against the caller's pinned key and then checks each share.\n- `openWithShares(pkg, shares, trustedOwnerPublicKeyHex)` and `openAsHeir(pkg, heirBlob, heirSecretKeyHex, trustedOwnerPublicKeyHex)` both require that same trust anchor.\n\nThe API is intentionally incompatible with the previous ephemeral-signer call pattern. Existing packages created before this change do not contain an owner-authenticated manifest and are not accepted by the new verification path. Preserve old recovery material and use the matching prior implementation for legacy packages; do not rewrite or discard them as part of this upgrade.\n\n## 9. References
 
 - A. Shamir, “How to Share a Secret,” *Communications of the ACM*, 1979.
 - NIST FIPS 203, *Module-Lattice-Based Key-Encapsulation Mechanism Standard*.
