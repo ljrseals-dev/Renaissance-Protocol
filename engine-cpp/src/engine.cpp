@@ -116,7 +116,7 @@ void validate_serializable(const SealedPackage& sealed) {
         const auto share_bytes = from_hex(entry.substr(0, separator));
         const auto signature = from_hex(entry.substr(separator + 1));
         if (share_bytes.size() != 33 || signature.size() != 64 ||
-            !coordinates.insert(share_bytes[0]).second || share_bytes[0] == 0)
+            !coordinates.insert(share_bytes.back()).second || share_bytes.back() == 0)
             throw std::invalid_argument("invalid or duplicate serialized share");
     }
 }
@@ -314,14 +314,14 @@ std::vector<Bytes> split_key(const Bytes& secret, std::uint32_t threshold, std::
     std::vector<Bytes> shares(count, Bytes(len + 1));
     for (std::uint32_t i = 0; i < count; ++i) {
         const auto x = static_cast<std::uint8_t>(i + 1);
-        shares[i][0] = x;
+        shares[i][len] = x;
         for (std::size_t b = 0; b < len; ++b) {
             std::uint8_t y = secret[b], power = x;
             for (std::uint32_t degree = 1; degree < threshold; ++degree) {
                 y ^= gf_mul(coeffs[(degree - 1) * len + b], power);
                 power = gf_mul(power, x);
             }
-            shares[i][b + 1] = y;
+            shares[i][b] = y;
         }
     }
     OPENSSL_cleanse(coeffs.data(), coeffs.size());
@@ -333,17 +333,17 @@ Bytes combine_shares(const std::vector<Bytes>& shares, std::uint32_t threshold) 
     const auto len = shares.front().size() - 1;
     Bytes secret(len, 0);
     for (std::size_t i = 0; i < threshold; ++i) {
-        const auto xi = shares[i][0];
+        const auto xi = shares[i].back();
         std::uint8_t numerator = 1, denominator = 1;
         for (std::size_t j = 0; j < threshold; ++j) {
             if (i == j) continue;
-            const auto xj = shares[j][0];
+            const auto xj = shares[j].back();
             numerator = gf_mul(numerator, xj);
             denominator = gf_mul(denominator, static_cast<std::uint8_t>(xi ^ xj));
         }
         const auto lambda = gf_mul(numerator, gf_inv(denominator));
         for (std::size_t b = 0; b < len; ++b)
-            secret[b] ^= gf_mul(shares[i][b + 1], lambda);
+            secret[b] ^= gf_mul(shares[i][b], lambda);
     }
     return secret;
 }
@@ -417,7 +417,7 @@ Verification verify_shares(const Package& pkg, const std::vector<std::string>& s
                 if (!expected_size) expected_size = parsed.bytes.size();
                 if (parsed.bytes.size() != expected_size) throw std::invalid_argument("inconsistent share length");
                 if (!seen_shares.insert(parsed.share_hex).second) throw std::invalid_argument("duplicate share");
-                if (!seen_coordinates.insert(parsed.bytes[0]).second || parsed.bytes[0] == 0)
+                if (!seen_coordinates.insert(parsed.bytes.back()).second || parsed.bytes.back() == 0)
                     throw std::invalid_argument("duplicate or zero share coordinate");
                 if (!verify_message(trusted, share_message(pkg, parsed.share_hex), parsed.signature))
                     throw std::invalid_argument("bad owner share signature");
