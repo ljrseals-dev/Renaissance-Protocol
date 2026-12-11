@@ -34,6 +34,8 @@ await assert.rejects(openAsHeir(s.package, s.heirBlob, heir.secretKey, unrelated
 const wrongHeir = generateHeirKeys();
 await assert.rejects(openAsHeir(s.package, s.heirBlob, wrongHeir.secretKey, owner.publicKey));
 await assert.rejects(openAsHeir(s.package, { ...s.heirBlob, kem: '00'.repeat(1088) }, heir.secretKey, owner.publicKey));
+await assert.rejects(openAsHeir(s.package, { ...s.heirBlob, iv: '00'.repeat(12) }, heir.secretKey, owner.publicKey), /owner-authenticated heir escrow/);
+await assert.rejects(openAsHeir(s.package, { ...s.heirBlob, ownerSignature: '00'.repeat(64) }, heir.secretKey, owner.publicKey), /owner-authenticated heir escrow/);
 
 // The owner signature authenticates the complete package manifest.
 const tamperedCiphertext = { ...s.package, ct: s.package.ct.slice(0, -2) + (s.package.ct.endsWith('00') ? '01' : '00') };
