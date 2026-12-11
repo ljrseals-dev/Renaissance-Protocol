@@ -1,25 +1,35 @@
-# Renaissance Protocol (unified)
+# The Renaissance Protocol
 
-By Lewis James Seals Jr. and Laila Star Seals.
+**Research and implementation:** Lewis James Seals Jr. and Laila Star Seals.
 
-Loss-resilient protection for a payload: encrypt, split the key among custodians (3 of 5), and release to an heir if the owner goes silent. The threat model lives in code (`src/threat_model.hpp`) and is shown live in the UI.
+Renaissance Protocol is a research project for protecting payloads against loss of their primary decryption key. The repository contains distinct implementations at different maturity levels; they are not yet interchangeable or production-certified.
 
-## What is where
-| Path | What | Status |
+## Implementation map
+
+| Path | Scope | Current status |
 |---|---|---|
-| `src/`, `web/`, `test/` | C++ engine to WebAssembly: SHA-256, OTP, Shamir GF(256), Dead Man's Float, threat model | Tested (NIST vectors, ASan/UBSan, browser run) |
-| `reference-js/` | JavaScript version on audited libraries: AES-256-GCM, Shamir, ML-KEM-768 | Tested; this is the one with a real post-quantum layer |
-| `docs/whitepaper.md` | Architecture and threat model | |
-| `archive/` | v1 prompt materials; v2 stub scaffold (superseded) | History only |
-| `companion/equation-solver/` | Separate SymPy / TI-84 project | Unrelated to the crypto |
+| `reference-js/` | AES-256-GCM, Shamir recovery, ML-KEM-768 heir escrow, Ed25519 owner-authenticated manifests | Reference implementation; tests written, not yet run for the current owner-authenticated branch |
+| `engine-cpp/` | Native C++17 AES-256-GCM, Ed25519 owner signatures, CSPRNG-backed Shamir split/recovery | New native runtime milestone; OpenSSL 3.0+ required; CI validation pending |
+| `src/`, `web/`, `test/` | Earlier C++/WebAssembly research engine: SHA-256, OTP, Shamir, simulated Dead Man's Float | Legacy browser/WASM path; not cryptographically equivalent to the v3 reference |
+| `docs/whitepaper.md` | Architecture, trust model, limitations, and verification requirements | Engineering paper; not a security certification |
+| `archive/` | Superseded scaffolds and original project materials | Preserved for provenance; not the active runtime |
 
-## Quickstart
-```bash
-npm test                       # C++ engine tests (needs g++)
-./src/build.sh && npm start    # build wasm, serve http://localhost:8080
-cd reference-js && npm install && npm test
+## Native C++ build
+
+Requires C++17, CMake 3.16+, and OpenSSL 3.0+ development headers and libraries.
+
+```sh
+cmake -S engine-cpp -B build/engine-cpp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/engine-cpp --parallel
+ctest --test-dir build/engine-cpp --output-on-failure
 ```
-Open `reference-js/standalone_demo.html` for a no-install demo of the JavaScript version.
 
-## Security warning
-Reference code, never audited. The C++ engine is not constant-time, has no real post-quantum layer, no share authentication, and a simulated delay. The JavaScript version has real AES-GCM and ML-KEM but also unauthenticated shares, and its Float needs a custodian to enforce release. Get an independent review before protecting anything of value. The two implementations use different share formats and are not interchangeable.
+The native runtime implements AES-256-GCM, Ed25519 owner-authenticated package manifests and shares, and threshold reconstruction. Its Shamir share encoding has not yet been demonstrated byte-for-byte compatible with the JavaScript dependency. Do not exchange shares between the implementations until cross-language fixtures prove compatibility.
+
+## Important security boundaries
+
+- The native C++ runtime does not yet implement ML-KEM-768 heir escrow. That route currently exists only in the JavaScript reference.
+- The native engine does not yet provide authenticated owner-key enrollment, key rotation/revocation, persistent secure storage, custodian authorization, heartbeat monitoring, or an automated release service.
+- The earlier WASM UI still uses its legacy OTP and share format; it is not the native v3 runtime.
+- No implementation in this repository has been independently security audited or certified. Do not use it as the sole protection for irreplaceable or high-value data.
+- Test results must be evaluated against the exact commit. A test suite being present is not evidence that it has passed.

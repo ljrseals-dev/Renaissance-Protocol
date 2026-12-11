@@ -3,150 +3,165 @@
 
 **Research and implementation:** Lewis James Seals Jr. and Laila Star Seals  
 **Document status:** RC1 engineering paper — implementation-aligned, not a security certification  
-**Reference implementation:** `reference-js/`  
-**Review branch:** `rc1.0-authenticated-recovery`
+**JavaScript reference:** `reference-js/`  
+**Native C++ runtime:** `engine-cpp/`  
+**Review branch:** `rc1.1-cpp-native-runtime`
 
 ---
 
 ## Abstract
 
-The Renaissance Protocol explores a layered approach to protecting a payload against loss of its primary decryption key. A randomly generated content-encryption key protects the payload with AES-256-GCM. A threshold-sharing mechanism distributes recovery material among custodians. An optional heir escrow uses ML-KEM-768 to establish a shared secret with a designated heir key, then AES-GCM to protect a copy of the content key. Ed25519 owner signatures authenticate the package manifest and bind each share to that authenticated manifest.
+The Renaissance Protocol explores loss-resilient payload protection through a randomly generated content-encryption key, threshold recovery shares, and an optional heir-recovery route. The JavaScript reference uses AES-256-GCM, Shamir secret sharing, ML-KEM-768 heir escrow, and Ed25519 owner-authenticated manifests and shares.
 
-The implementation deliberately separates three ideas that are often conflated: confidentiality of the payload, recoverability through a threshold of custodians, and a separately governed heir-recovery route. A deterministic heartbeat-state helper is also provided, but it is not itself a monitoring or release service.
+The new native C++17 runtime implements AES-256-GCM, CSPRNG-backed Shamir splitting/reconstruction, and Ed25519 owner authentication through OpenSSL EVP. It is a native recovery core, not yet a complete cross-platform engine: native ML-KEM-768, persistent package storage, authenticated custodian services, and the live Dead Man's Float service are not implemented.
 
-This paper describes the current JavaScript reference path and its limits. It does not claim production readiness, regulatory compliance, cryptographic certification, or equivalence with the repository's separate C++ and web artifacts.
+The repository's earlier C++/WebAssembly application is a separate research artifact. It uses a legacy OTP/share format and simulated Float behavior. It must not be confused with the v3 authenticated runtime or used interchangeably with v3 packages.
+
+No implementation described here is production-certified or independently audited.
 
 ## 1. Design goals
 
-- Protect payload confidentiality with an authenticated-encryption construction.
-- Avoid inventing a custom Shamir finite-field implementation when a maintained library is available.
-- Permit recovery from a configured threshold of distinct shares.
-- Provide an optional post-quantum key-establishment route for a designated heir.
-- Detect modification, substitution, and cross-package reuse of individual signed shares.
-- Make trust assumptions and operational responsibilities explicit.
-- Keep automatic release policy outside the cryptographic primitive.
+- Encrypt payloads using authenticated encryption rather than a reversible placeholder cipher.
+- Split a fresh content key across a configurable threshold of custodians.
+- Authenticate package metadata and individual shares to a long-lived owner identity.
+- Require an independently provisioned owner public key during verification and recovery.
+- Provide an optional post-quantum heir recovery route in the JavaScript reference.
+- Make implementation boundaries, trust assumptions, and operational responsibilities explicit.
+- Keep real-world release governance outside the cryptographic library.
 
-## 2. Architecture and data flow
+## 2. JavaScript reference architecture
 
 ### 2.1 Payload encryption
 
-The reference implementation generates a fresh 256-bit content key using the platform cryptographic random-number generator. It encrypts the UTF-8 payload with AES-256-GCM and a fresh 96-bit nonce. The protocol uses fixed additional authenticated data, `renaissance-v3`, to domain-separate this ciphertext from unrelated AES-GCM uses. The authentication tag is carried as part of the ciphertext output.
+The reference generates a fresh 256-bit content key and encrypts UTF-8 payload bytes with AES-256-GCM using a fresh 96-bit nonce. The additional authenticated data is the fixed byte string `renaissance-v3`. The ciphertext representation includes the GCM authentication tag.
 
-The content key is transient working material. The implementation attempts to overwrite key buffers after use, but JavaScript runtimes may create internal copies; zeroization is best-effort, not a guaranteed memory-erasure property.
+Key-buffer clearing is best-effort. JavaScript runtimes may create internal copies, so overwriting a typed array is not a guarantee of memory erasure.
 
 ### 2.2 Threshold recovery
 
-The reference path uses the `shamir-secret-sharing` package. The default policy is a 3-of-5 split: five shares are generated and any three valid, distinct shares are sufficient to reconstruct the content key. The threshold and share count are configurable subject to the implementation's parameter validation.
+The JavaScript reference uses the maintained `shamir-secret-sharing` package. Its default policy is 3-of-5. The owner signs the package manifest and each share using Ed25519.
 
-Each share is encoded as share bytes plus an Ed25519 signature. The signature is calculated over a domain-separated message containing:
-
-- protocol version;
-- random 128-bit package identifier;
-- threshold;
-- AES-GCM nonce;
-- complete payload ciphertext;
-- embedded Ed25519 signer public key; and
-- complete share bytes.
-
-This binds an individual share to the package envelope and makes a share from another package fail verification. The verifier also rejects malformed records and duplicate share material. It does not turn the embedded signer key into a trusted identity; that limitation is central to the trust model below.
+The manifest signature covers a domain-separated message containing protocol version, package identifier, threshold, AES-GCM nonce, complete ciphertext, and owner public key. Each share signature binds the share bytes to that manifest and its owner signature.
 
 ### 2.3 Optional heir escrow
 
-When an heir ML-KEM-768 public key is supplied, the implementation encapsulates to that public key and obtains an ML-KEM shared secret. AES-256-GCM, with the same protocol AAD domain, encrypts the content key under that shared secret. The heir escrow record contains the KEM ciphertext and AES-GCM nonce/ciphertext, plus an Ed25519 owner signature binding those fields to the package identifier and owner identity. The heir recovery path verifies this signature before attempting decapsulation, preventing silent escrow-record substitution.
+When an ML-KEM-768 heir public key is supplied, the reference encapsulates to that key and uses the shared secret to AES-GCM encrypt a copy of the content key. A separate Ed25519 owner signature binds the KEM ciphertext and escrow AES-GCM fields to the package identifier and owner identity. The heir route verifies this signature before decapsulation.
 
-The heir path requires the matching ML-KEM private key. It decapsulates the KEM ciphertext, decrypts the escrowed content key, and then decrypts the payload. This is an independent recovery route: **the heir path does not require the custodians' Shamir shares**. Conversely, the Shamir recovery path does not require the heir private key. A deployment that intends to require both routes must enforce that policy in its external custody workflow; it is not the behavior of the current API.
+The heir route is independent of Shamir recovery: it does not require custodian shares. Conversely, threshold recovery does not require the heir private key. A policy that requires both must be enforced by a separately governed custody service.
 
-### 2.4 Dead Man's Float
+### 2.4 Owner identity and trust anchor
 
-The `floatStatus` helper maps supplied timestamps and configured heartbeat/grace periods to three states:
+`generateOwnerKeys()` creates a long-lived Ed25519 key pair. The owner secret key must be kept offline or in an appropriately protected signing system. The public key must be distributed to verifiers through an authenticated channel.
 
-- **ACTIVE:** the heartbeat is within the configured period.
-- **FLOATING:** the heartbeat period has elapsed, but the grace period has not.
-- **RELEASED:** both periods have elapsed.
+The embedded public key is only a claimed identity. Verification must compare it with the independently pinned owner public key supplied by the caller, then verify the manifest signature. A package and all its shares replaced by an attacker cannot pass this check unless the verifier's trust anchor is also replaced or compromised.
 
-This helper is a pure state calculation. It does not collect heartbeats, authenticate a device, establish that a person is incapacitated, run a timer, contact custodians, or release a secret. A client-provided clock is not a trusted release authority.
+The implementation does not provide a certificate authority, authenticated owner directory, key rotation, revocation, backup, recovery after owner-key loss, or compromise-response workflow.
 
-## 3. Security properties and trust boundaries
+## 3. Native C++17 runtime
 
-### 3.1 Properties the reference path is designed to provide
+The new `engine-cpp/` target is a separate native library. It requires C++17, CMake 3.16+, and OpenSSL 3.0+.
 
-- AES-GCM authenticated encryption of the payload and the heir-escrowed content key.
-- Threshold reconstruction using the selected Shamir implementation.
-- Detection of changes to a share or to the package envelope when the attacker does not also replace the signing key and all associated signed records.
-- Rejection of insufficient shares, duplicate share material, malformed signed records, and cross-package share substitution.
-- A distinct ML-KEM-based heir escrow mechanism, when configured.
+### 3.1 Implemented native operations
 
-These are design intentions and testable implementation behaviors, not a substitute for independent cryptographic review.
+- AES-256-GCM encryption/decryption using OpenSSL EVP, with the same AAD string as the JavaScript reference.
+- Ed25519 owner key generation, manifest signing, and share signing using OpenSSL EVP.
+- Cryptographically random Shamir coefficients from OpenSSL `RAND_bytes`.
+- Threshold recovery with duplicate-coordinate and malformed-share rejection.
+- Verification against an independently supplied owner public key.
+- Native regression tests for all ten 3-of-5 subsets, wrong-owner rejection, manifest tampering, share tampering, duplicate shares, and invalid threshold parameters.
 
-### 3.2 Package-relative signatures are not publisher authentication
+Build and test commands:
 
-The current reference implementation generates an ephemeral Ed25519 signing key for a package and embeds the corresponding public key in that package. The signatures therefore establish internal consistency between the package envelope and its shares.
+```sh
+cmake -S engine-cpp -B build/engine-cpp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/engine-cpp --parallel
+ctest --test-dir build/engine-cpp --output-on-failure
+```
 
-They do **not** establish the real-world identity of the package creator. An attacker able to replace the package, embedded signer key, and all shares together can create a new internally consistent package. The random package identifier does not solve this problem.
+### 3.2 Native limitations and interoperability
 
-The owner public key supplied to verification is the independent trust anchor; the package's embedded key is only a claimed identity. Suitable design directions include:
+The native target does **not** yet implement ML-KEM-768 heir escrow. That recovery route is currently implemented only in the JavaScript reference.
 
-1. a long-lived owner signing key whose public key is provisioned or pinned through a trusted, authenticated channel; or
-2. a signed manifest whose digest is independently communicated and verified by custodians before accepting shares.
+The native Shamir share representation is a byte sequence `[x | y-bytes]`. The JavaScript reference delegates share encoding to `shamir-secret-sharing`. Byte-for-byte interoperability has not been demonstrated. Do not exchange shares between the native and JavaScript implementations until cross-language golden fixtures and round-trip tests prove compatibility.
 
-Key rotation, revocation, recovery after owner-key loss, signer compromise, and authenticated enrollment of custodians must be specified before production deployment. The current reference implementation does not implement these controls.
+The native runtime is currently an in-memory UTF-8 API. A durable package serialization format, bounded streaming payload I/O, persistent storage, native heir escrow, and a production service layer remain future work.
 
-### 3.3 Custody and release are separate security domains
+### 3.3 Earlier C++/WebAssembly application
 
-The cryptographic library does not determine whether a custodian is authorized, whether a heartbeat is genuine, whether a grace period should be extended, or whether a release is lawful and appropriate. Those decisions require a separately designed service, documented policy, authenticated audit trail, and human governance.
-
-The heir escrow is particularly sensitive: possession of the heir private key and escrow record is sufficient for that recovery route. A production system must protect the heir private key, define how it is backed up, and specify who can authorize access to the escrow record.
+The existing `src/`, `web/`, and `test/` paths predate the new native runtime. They contain an educational OTP/Shamir/WASM workflow and a simulated Dead Man's Float. They do not implement the v3 AES-GCM + Ed25519 + ML-KEM design. The earlier UI and its shares are not interchangeable with either v3 reference packages or the new native package representation.
 
 ## 4. Threat model and non-goals
 
-The reference implementation does not claim protection against:
+The current implementations do not claim protection against:
 
-- a compromised host, browser, operating system, runtime, or cryptographic dependency;
-- XSS, malicious browser extensions, keyloggers, memory disclosure, or endpoint malware;
-- wholesale replacement of a package and its embedded ephemeral signer key;
-- a malicious or coerced custodian, early escrow release, collusion beyond the threshold assumptions, or denial of service;
-- loss, theft, or compromise of the heir private key;
-- insecure enrollment, key rotation, revocation, or recovery procedures not implemented here;
-- timing, side-channel, or memory-remanence properties beyond those provided by the underlying libraries and runtime; or
-- incorrect clocks or dishonest heartbeat sources in an external Float service.
+- compromised hosts, operating systems, runtimes, browser extensions, XSS, endpoint malware, or memory disclosure;
+- compromised or improperly enrolled owner keys;
+- owner-key loss, theft, rotation, revocation, or recovery procedures not yet implemented;
+- malicious, coerced, or colluding custodians beyond the configured threshold assumptions;
+- early release, dishonest heartbeat sources, clock manipulation, or denial of service;
+- insecure storage or transport of heir private keys and custodian shares;
+- timing and side-channel leakage from the native Shamir finite-field implementation, which has not received constant-time review; or
+- vulnerabilities in OpenSSL, JavaScript dependencies, build tools, or deployment infrastructure.
 
-The protocol does not make a financial product, counterparty, transaction, or investment safe or compliant. Do not use this reference implementation to protect production assets until the design, implementation, dependencies, key lifecycle, custody model, and deployment have received independent review.
+The cryptographic library does not decide whether a custodian is authorized, whether a heartbeat is genuine, whether a grace period should be extended, or whether a release is lawful and appropriate. Those decisions require authenticated services, documented policy, audit trails, and human governance.
 
-## 5. Implementation scope
+The protocol does not make a financial product, counterparty, transaction, or investment safe or compliant.
 
-The JavaScript reference implementation, C++ engine, and web UI are separate artifacts. Their existence in one repository does not prove feature parity. A passing JavaScript test suite does not establish that the C++ engine or browser UI implements the same cryptographic protocol.
+## 5. Key API contracts
 
-The current RC1 work adds a pinned Ed25519 owner identity to the JavaScript reference path, its regression tests, and this paper. The C++ engine and web UI remain separate and are not shown to have parity. It does not constitute a release candidate certification or a production deployment.
+JavaScript reference:
+
+- `generateOwnerKeys()` creates an owner key pair.
+- `seal(text, heirPublicKeyHex, { ownerSecretKeyHex, threshold, shares })` requires the owner secret key.
+- `verifyShares(pkg, shares, trustedOwnerPublicKeyHex)` verifies the manifest and shares against the caller's pinned key.
+- `openWithShares(pkg, shares, trustedOwnerPublicKeyHex)` requires the same trust anchor.
+- `openAsHeir(pkg, heirBlob, heirSecretKeyHex, trustedOwnerPublicKeyHex)` verifies the owner-authenticated escrow record before decrypting.
+
+Native C++ API:
+
+- `generate_owner_keys()` creates an Ed25519 owner key pair.
+- `seal(plaintext, owner_secret_key_hex, threshold, share_count)` returns a signed package and signed shares.
+- `verify_shares(package, shares, trusted_owner_public_key_hex)` checks the owner identity and each share.
+- `open_with_shares(package, shares, trusted_owner_public_key_hex)` reconstructs and decrypts the payload.
+
+The native and JavaScript APIs currently share the owner-manifest concept and AES-GCM AAD, but share encoding and heir support are not yet at parity.
+
+The owner-authenticated JavaScript API is intentionally incompatible with the earlier ephemeral-signer API. Preserve legacy recovery material and use the matching prior implementation for legacy packages; do not rewrite or discard those packages during migration.
 
 ## 6. Verification and reproducibility
 
-From the reference implementation directory:
+The following commands are defined but were **not run in the authoring environment** for this milestone:
 
 ```sh
+# Native C++
+cmake -S engine-cpp -B build/engine-cpp -DCMAKE_BUILD_TYPE=Release
+cmake --build build/engine-cpp --parallel
+ctest --test-dir build/engine-cpp --output-on-failure
+
+# JavaScript reference
 cd reference-js
 npm install
 npm test
 ```
 
-The expanded regression suite is intended to exercise all ten possible 3-of-5 combinations, heir recovery, wrong-heir rejection, altered or forged heir escrow records, insufficient shares, invalid and duplicate shares, cross-package replay, altered share bytes, package-envelope tampering, invalid threshold parameters, and Float state boundaries.
+A GitHub Actions workflow has been added for the native C++ target. Its result must be checked on the exact pull-request head before treating the native tests as passed. The JavaScript dependency lockfile and test run remain outstanding.
 
-At the time this paper was updated, the suite had **not been executed in this environment**. The owner-authentication tests include wrong-key rejection, manifest tampering, and a wholesale replacement package signed by an attacker key. The directory did not contain a package lockfile, so `npm ci` was not yet a reproducible installation path. A lockfile should be generated and reviewed in a network-enabled environment, dependencies audited, and tests run against the exact commit before treating the result as verified. No test pass is claimed here.
-
-A passing test suite is regression evidence only. It does not prove cryptographic security, correct key custody, or production suitability.
+A passing test suite is regression evidence only. It does not prove cryptographic security, implementation parity, correct key custody, or production suitability.
 
 ## 7. Required work before production consideration
 
-1. Specify owner-key enrollment and pinning, key rotation, revocation, backup, and compromise recovery.
-2. Define authenticated custodian enrollment and distribution of the owner public key.
-3. Define custodian authorization, quorum policy, audit logging, and release governance.
-4. Specify heartbeat authenticity, clock authority, grace-period changes, and dispute handling.
-5. Pin dependency versions with a reviewed lockfile; record software provenance and perform dependency/security review.
-6. Run the complete test suite and add fuzzing, malformed-input, interoperability, and independent implementation tests.
-7. Conduct independent cryptographic and application-security reviews.
-8. Demonstrate parity—or explicitly document non-parity—between JavaScript, C++, and web implementations.
-9. Complete deployment-specific threat modeling, operational exercises, backup/restore tests, and incident response procedures.
+1. Add native ML-KEM-768 using a maintained, reviewed implementation and test against published vectors.
+2. Define and test a stable package serialization format with strict size limits and versioning.
+3. Produce cross-language golden fixtures for package manifests, signatures, Shamir shares, and recovery.
+4. Add authenticated owner-key enrollment, rotation, revocation, backup, and compromise recovery.
+5. Define authenticated custodian enrollment, quorum policy, audit logging, and release governance.
+6. Build the heartbeat service with authenticated heartbeats, trusted time, grace-period policy, and dispute handling.
+7. Pin and audit dependencies; generate and review lockfiles and software provenance.
+8. Run native and JavaScript tests, fuzz malformed inputs, and add interoperability and failure-injection tests.
+9. Conduct independent cryptographic and application-security reviews.
+10. Complete deployment threat modeling, backup/restore exercises, and incident response procedures.
 
-## 8. API changes in this milestone\n\n- `generateOwnerKeys()` returns an Ed25519 owner key pair. Store `secretKey` offline; distribute `publicKey` out of band.\n- `seal(text, heirPublicKeyHex, { ownerSecretKeyHex, threshold, shares })` requires the owner secret key and signs the optional heir escrow record.\n- `verifyShares(pkg, shares, trustedOwnerPublicKeyHex)` verifies the manifest against the caller's pinned key and then checks each share.\n- `openWithShares(pkg, shares, trustedOwnerPublicKeyHex)` and `openAsHeir(pkg, heirBlob, heirSecretKeyHex, trustedOwnerPublicKeyHex)` both require that same trust anchor.\n\nThe API is intentionally incompatible with the previous ephemeral-signer call pattern. Existing packages created before this change do not contain an owner-authenticated manifest and are not accepted by the new verification path. Preserve old recovery material and use the matching prior implementation for legacy packages; do not rewrite or discard them as part of this upgrade.\n\n## 9. References
+## 8. References
 
 - A. Shamir, “How to Share a Secret,” *Communications of the ACM*, 1979.
 - NIST FIPS 203, *Module-Lattice-Based Key-Encapsulation Mechanism Standard*.
