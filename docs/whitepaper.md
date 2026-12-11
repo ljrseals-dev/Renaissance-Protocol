@@ -5,8 +5,8 @@
 **Document status:** RC1 engineering paper — implementation-aligned, not a security certification  
 **JavaScript reference:** `reference-js/`  
 **Native C++ runtime:** `engine-cpp/`  
-**Current review branch:** `rc1.5-correct-shamir-fixture`  
-**Current review:** RC1.3's JavaScript fixture failed because the x=3 polynomial evaluation was incorrect. RC1.5 corrects that single vector byte; exact-head JavaScript, native C++, and legacy WASM CI all passed (runs 48692255047, 48692255165, and 48692255093). Native↔JavaScript runtime exchange remains unproven.
+**Current review branch:** `rc1.6-native-js-shamir-interoperability`  
+**Current milestone:** Adds a dedicated test executable and CI workflow for bidirectional randomized Shamir share exchange. Exact-head workflow results are pending; this milestone is not considered verified until that run passes.
 
 ---
 
@@ -84,7 +84,9 @@ ctest --test-dir build/engine-cpp --output-on-failure
 
 The native target does **not** yet implement ML-KEM-768 heir escrow. That recovery route is currently implemented only in the JavaScript reference.
 
-The native Shamir share representation is intended to use `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` layout. Both implementations target GF(256) with polynomial x^8 + x^4 + x^3 + x + 1. The JavaScript implementation chooses a shuffled set of unique nonzero coordinates; the native implementation chooses distinct nonzero coordinates. RC1.3 adds a JavaScript golden-vector test, but its first CI execution failed: the candidate vector reconstructed `0x3d`, not the expected `0x42`. Therefore the fixture is not valid evidence of interoperability and the cross-language compatibility claim remains unverified. Corrected golden vectors and package/share round-trip tests are required before interchangeability can be claimed.
+The native Shamir share representation is `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` layout. Both implementations target GF(256) with polynomial x^8 + x^4 + x^3 + x + 1. The JavaScript implementation chooses unique nonzero coordinates; the native implementation chooses distinct nonzero coordinates. RC1.6 adds a real bidirectional randomized exchange workflow: native-generated shares are passed to the JavaScript package's `combine()` function, and JavaScript-generated shares are passed to the native runtime's internal reconstruction path. Each direction checks all ten 3-of-5 subsets against the originating 32-byte secret. The native test hooks are compiled into a dedicated test executable and are not part of the normal runtime library.
+
+A passing RC1.6 workflow would establish Shamir primitive wire compatibility for these implementations and tested parameters. It would not establish compatibility of Ed25519 signed-share envelopes, package manifests, AES-GCM ciphertext, ML-KEM heir escrow, or complete package recovery. Those require separate fixtures and tests.
 
 The native runtime includes a bounded, versioned `RNPACK3` binary envelope for package metadata and signed shares, with strict decoding limits and malformed/trailing-input rejection. This is serialization framing, not encryption at rest. The API remains in-memory UTF-8; bounded streaming payload I/O, crash-safe storage, persistent key custody, native heir escrow, and a production service layer remain future work.
 
@@ -154,12 +156,12 @@ A passing test suite is regression evidence only. It does not prove cryptographi
 
 1. Add native ML-KEM-768 using a maintained, reviewed implementation and test against published vectors.
 2. Define and test a stable package serialization format with strict size limits and versioning.
-3. Run the corrected Shamir golden vector on the exact RC1.5 head; then produce cross-language fixtures for package manifests, signatures, shares, and complete recovery.
+3. Verify the RC1.6 bidirectional randomized Shamir workflow on the exact head; then produce cross-language fixtures for package manifests, signed shares, and complete recovery.
 4. Add authenticated owner-key enrollment, rotation, revocation, backup, and compromise recovery.
 5. Define authenticated custodian enrollment, quorum policy, audit logging, and release governance.
 6. Build the heartbeat service with authenticated heartbeats, trusted time, grace-period policy, and dispute handling.
 7. Pin and audit dependencies; generate and review lockfiles and software provenance.
-8. Obtain passing JavaScript and native CI on the exact reviewed commit, fuzz malformed inputs, and add native↔JavaScript interoperability and failure-injection tests.
+8. Obtain passing JavaScript, native, and RC1.6 interoperability CI on the exact reviewed commit; fuzz malformed inputs and add failure-injection tests.
 9. Conduct independent cryptographic and application-security reviews.
 10. Complete deployment threat modeling, backup/restore exercises, and incident response procedures.
 

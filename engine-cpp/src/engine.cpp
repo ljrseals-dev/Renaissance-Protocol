@@ -351,6 +351,46 @@ Bytes combine_shares(const std::vector<Bytes>& shares, std::uint32_t threshold) 
 
 } // namespace
 
+#ifdef RENAISSANCE_INTEROP_TESTING
+// Test-only hooks: compiled into the interoperability harness, never the runtime library.
+std::vector<std::string> interop_test_split(const std::string& secret_hex,
+                                            std::uint32_t threshold,
+                                            std::uint32_t count) {
+    if (threshold < 2 || count < threshold || count > 255)
+        throw std::invalid_argument("invalid interoperability split parameters");
+    auto secret = from_hex(secret_hex);
+    WipeOnExit wipe_secret{secret};
+    auto shares = split_key(secret, threshold, count);
+    std::vector<std::string> encoded;
+    encoded.reserve(shares.size());
+    for (const auto& share : shares) encoded.push_back(to_hex(share));
+    for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
+    return encoded;
+}
+
+std::string interop_test_combine(const std::vector<std::string>& encoded,
+                                 std::uint32_t threshold) {
+    if (threshold < 2 || encoded.size() < threshold || encoded.size() > 255)
+        throw std::invalid_argument("invalid interoperability combine parameters");
+    std::vector<Bytes> shares;
+    shares.reserve(encoded.size());
+    std::set<unsigned> coordinates;
+    std::size_t share_size = 0;
+    for (const auto& value : encoded) {
+        auto share = from_hex(value);
+        if (share.size() < 2 || (share_size && share.size() != share_size) ||
+            share.back() == 0 || !coordinates.insert(share.back()).second)
+            throw std::invalid_argument("invalid or duplicate interoperability share");
+        share_size = share.size();
+        shares.push_back(std::move(share));
+    }
+    auto secret = combine_shares(shares, threshold);
+    WipeOnExit wipe_secret{secret};
+    for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
+    return to_hex(secret);
+}
+#endif
+
 OwnerKeyPair generate_owner_keys() {
     PKeyCtx ctx(EVP_PKEY_CTX_new_id(EVP_PKEY_ED25519, nullptr), EVP_PKEY_CTX_free);
     if (!ctx || EVP_PKEY_keygen_init(ctx.get()) <= 0) throw std::runtime_error("Ed25519 keygen init failed");
