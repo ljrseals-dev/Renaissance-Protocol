@@ -56,5 +56,9 @@ int main(){
   assert(split_secret(sec,L,3,5,nullptr,sh)==-1);
   assert(recover_secret(nullptr,3,L,sec)==-1);
   assert(recover_secret(sh,3,4001,sec)==-1);
-  // Arena reset wipes bytes before making the storage reusable.\n  uint8_t* arena_probe = rp_alloc(16); assert(arena_probe != nullptr);\n  memset(arena_probe, 0xA5, 16); rp_reset();\n  for (int i=0;i<16;i++) assert(arena_probe[i] == 0);\n  char rep[2048]; assert(threat_model_report(rep,sizeof rep)>100);
+  // Arena reset wipes bytes before making the storage reusable.
+  uint8_t* arena_probe = rp_alloc(16); assert(arena_probe != nullptr);
+  memset(arena_probe, 0xA5, 16); rp_reset();
+  for (int i=0;i<16;i++) assert(arena_probe[i] == 0);
+  char rep[2048]; assert(threat_model_report(rep,sizeof rep)>100);
   puts("all C++ tests passed"); puts(rep); }
