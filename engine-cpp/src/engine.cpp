@@ -8,6 +8,7 @@
 #include <openssl/rand.h>
 
 #include <algorithm>
+#include <climits>
 #include <array>
 #include <memory>
 #include <set>
@@ -25,6 +26,11 @@ using PKeyCtx = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
 constexpr std::uint8_t kAesReduction = 0x1b;
 constexpr char kHex[] = "0123456789abcdef";
+
+struct WipeOnExit {
+    Bytes& bytes;
+    ~WipeOnExit() { if (!bytes.empty()) OPENSSL_cleanse(bytes.data(), bytes.size()); }
+};
 const std::string kAad = "renaissance-v3";
 
 std::string to_hex(const Bytes& bytes) {
@@ -90,7 +96,7 @@ std::uint8_t gf_inv(std::uint8_t a) {
 }
 
 Bytes aes_gcm_encrypt(const Bytes& key, const Bytes& plaintext, const Bytes& iv) {
-    if (key.size() != 32 || iv.size() != 12) throw std::invalid_argument("AES-256-GCM key/IV size invalid");
+    if (key.size() != 32 || iv.size() != 12 || plaintext.size() > static_cast<std::size_t>(INT_MAX)) throw std::invalid_argument("AES-256-GCM key/IV/plaintext size invalid");
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     if (!ctx || EVP_EncryptInit_ex(ctx.get(), EVP_aes_256_gcm(), nullptr, nullptr, nullptr) != 1 ||
         EVP_CIPHER_CTX_ctrl(ctx.get(), EVP_CTRL_GCM_SET_IVLEN, static_cast<int>(iv.size()), nullptr) != 1 ||
@@ -119,7 +125,7 @@ Bytes aes_gcm_encrypt(const Bytes& key, const Bytes& plaintext, const Bytes& iv)
 }
 
 Bytes aes_gcm_decrypt(const Bytes& key, const Bytes& ciphertext_and_tag, const Bytes& iv) {
-    if (key.size() != 32 || iv.size() != 12 || ciphertext_and_tag.size() < 16)
+    if (key.size() != 32 || iv.size() != 12 || ciphertext_and_tag.size() < 16 || ciphertext_and_tag.size() > static_cast<std::size_t>(INT_MAX))
         throw std::invalid_argument("AES-256-GCM input size invalid");
     const std::size_t cipher_len = ciphertext_and_tag.size() - 16;
     CipherCtx ctx(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
@@ -132,7 +138,7 @@ Bytes aes_gcm_decrypt(const Bytes& key, const Bytes& ciphertext_and_tag, const B
                          reinterpret_cast<const unsigned char*>(kAad.data()),
                          static_cast<int>(kAad.size())) != 1)
         throw std::runtime_error("AES-GCM AAD failed");
-    Bytes out(cipher_len);
+    Bytes out(cipher_len + 16);
     int total = 0;
     if (cipher_len && EVP_DecryptUpdate(ctx.get(), out.data(), &written, ciphertext_and_tag.data(),
                                         static_cast<int>(cipher_len)) != 1)
@@ -290,6 +296,7 @@ OwnerKeyPair generate_owner_keys() {
     if (EVP_PKEY_keygen(ctx.get(), &raw) <= 0) throw std::runtime_error("Ed25519 keygen failed");
     PKey key(raw, EVP_PKEY_free);
     Bytes secret(32), pub(32);
+    WipeOnExit wipe_secret{secret};
     std::size_t secret_len = secret.size(), pub_len = pub.size();
     if (EVP_PKEY_get_raw_private_key(key.get(), secret.data(), &secret_len) != 1 || secret_len != 32 ||
         EVP_PKEY_get_raw_public_key(key.get(), pub.data(), &pub_len) != 1 || pub_len != 32)
@@ -303,10 +310,13 @@ SealedPackage seal(const std::string& plaintext, const std::string& owner_secret
         throw std::invalid_argument("require 2 <= threshold <= share_count <= 255");
     auto owner_secret = from_hex(owner_secret_key_hex);
     if (owner_secret.size() != 32) throw std::invalid_argument("owner secret key must be 32 bytes");
+    WipeOnExit wipe_owner{owner_secret};
     auto content_key = random_bytes(32);
+    WipeOnExit wipe_content_key{content_key};
     try {
         auto iv = random_bytes(12);
         Bytes plain(plaintext.begin(), plaintext.end());
+        WipeOnExit wipe_plain{plain};
         auto ciphertext = aes_gcm_encrypt(content_key, plain, iv);
         auto shares = split_key(content_key, threshold, share_count);
         Package pkg;
@@ -324,12 +334,9 @@ SealedPackage seal(const std::string& plaintext, const std::string& owner_secret
             result.signed_shares.push_back(share_hex + ":" +
                 to_hex(sign_message(owner_secret, share_message(pkg, share_hex))));
         }
-        for (auto& share : shares) OPENSSL_cleanse(share.data(), share.size());
-        OPENSSL_cleanse(plain.data(), plain.size());
+        for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
         return result;
     } catch (...) {
-        OPENSSL_cleanse(content_key.data(), content_key.size());
-        OPENSSL_cleanse(owner_secret.data(), owner_secret.size());
         throw;
     }
 }
@@ -375,17 +382,18 @@ std::string open_with_shares(const Package& pkg, const std::vector<std::string>&
     for (std::size_t i = 0; i < pkg.threshold; ++i)
         shares.push_back(from_hex(verification.valid_shares[i]));
     auto key = combine_shares(shares, pkg.threshold);
+    WipeOnExit wipe_key{key};
+    for (auto& share : shares) { (void)share; }
     try {
         const auto iv = from_hex(pkg.iv_hex);
         const auto ciphertext = from_hex(pkg.ciphertext_hex);
-        const auto plaintext = aes_gcm_decrypt(key, ciphertext, iv);
+        auto plaintext = aes_gcm_decrypt(key, ciphertext, iv);
+        WipeOnExit wipe_plaintext{plaintext};
         std::string result(plaintext.begin(), plaintext.end());
-        OPENSSL_cleanse(key.data(), key.size());
-        for (auto& share : shares) OPENSSL_cleanse(share.data(), share.size());
+        for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
         return result;
     } catch (...) {
-        OPENSSL_cleanse(key.data(), key.size());
-        for (auto& share : shares) OPENSSL_cleanse(share.data(), share.size());
+        for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
         throw;
     }
 }
