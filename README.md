@@ -24,8 +24,8 @@ The intent is not to make a compromised computer safe. It is to make stored pack
 
 | Path | Scope | Current status |
 |---|---|---|
-| `reference-js/` | AES-256-GCM, Shamir recovery, ML-KEM-768 heir escrow, Ed25519 owner-authenticated manifests, Dead Man's Float status calculation | Reference implementation; latest PR CI JavaScript test job is failing |
-| `engine-cpp/` | Native C++17 AES-256-GCM, Ed25519 owner signatures, CSPRNG-backed Shamir split/recovery, bounded package serialization | Native CI passed on the current PR head; cross-language share recovery is not proven |
+| `reference-js/` | AES-256-GCM, Shamir recovery, ML-KEM-768 heir escrow, Ed25519 owner-authenticated manifests, Dead Man's Float status calculation | Reference implementation; corrected deterministic Shamir fixture is under CI verification |
+| `engine-cpp/` | Native C++17 AES-256-GCM, Ed25519 owner signatures, CSPRNG-backed Shamir split/recovery, bounded package serialization | Native CI passed on prior integration head; cross-language share recovery is not proven |
 | `src/`, `web/`, `test/` | Earlier C++/WebAssembly research engine, including SHA-256, OTP, Shamir and simulated Float concepts | Legacy browser/WASM path; not cryptographically equivalent to the v3 reference |
 | `docs/whitepaper.md` | Architecture, trust model, limitations and verification requirements | Engineering paper; not a security certification |
 | `archive/` | Superseded scaffolds and original project materials | Preserved for provenance; not the active v3 runtime |
