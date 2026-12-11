@@ -12,7 +12,7 @@ const w = instance.exports;
 const mem = () => new Uint8Array(w.memory.buffer);   // re-read after any call: memory may grow
 
 // Copy bytes into wasm memory, return pointer. Arena is reset at the start of each operation.
-function put(bytes) { const p = w.rp_alloc(bytes.length || 1); mem().set(bytes, p); return p; }
+function put(bytes) { const p = w.rp_alloc(bytes.length || 1); if (!p) throw new Error('WASM arena exhausted'); mem().set(bytes, p); return p; }
 function take(p, n) { return mem().slice(p, p + n); }
 const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 
@@ -21,7 +21,7 @@ window.showTab = (id, el) => {
   document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
   $(id).style.display = 'block'; el.classList.add('active');
 };
-const guard = (fn) => async () => { try { await fn(); } catch (e) { alert('Error: ' + e.message); } };
+const guard = (fn) => async () => { try { await fn(); } catch (e) { w.rp_reset(); alert('Error: ' + e.message); } };
 
 let last = null;   // { len, hash }
 $('btnSeal').onclick = guard(() => {
@@ -42,9 +42,9 @@ $('btnSeal').onclick = guard(() => {
   const shares = take(sp, N * (1 + len));
   $('hashOut').textContent = hex(hash);
   $('ctOut').textContent = hex(ct);
-  $('keyOut').textContent = hex(key);
+  key.fill(0); coeffs.fill(0);
   $('sharesOut').textContent = Array.from({ length: N }, (_, i) => `Share ${i + 1}: ` + hex(shares.slice(i * (1 + len), (i + 1) * (1 + len)))).join('\n');
-  last = { ct, hash, len };
+  last = { ct, hash, len };\n  w.rp_reset();
 });
 
 $('btnRecover').onclick = guard(() => {
@@ -55,24 +55,23 @@ $('btnRecover').onclick = guard(() => {
   if (sh.some((s) => s.length !== 1 + last.len)) throw new Error('share length mismatch');
   w.rp_reset();
   const sp = put(Uint8Array.from(sh.flatMap((s) => Array.from(s)))), kp = w.rp_alloc(last.len);
-  if (w.recover_secret(sp, K, last.len, kp) !== 0) throw new Error('recover failed (duplicate or invalid shares)');
+  if (w.recover_secret(sp, K, last.len, kp) !== 0) throw new Error('recover failed (duplicate or invalid shares)');\n  sh.forEach((share) => share.fill(0));
   const cp = put(last.ct), pp = w.rp_alloc(last.len);
   w.otp_xor(cp, kp, last.len, pp);
   const plain = take(pp, last.len);
   const hp = put(plain), op = w.rp_alloc(32);
   w.sha256(hp, last.len, op);
   const ok = hex(take(op, 32)) === hex(last.hash);
-  $('recoverOut').textContent = dec.decode(plain) + `\n\nSHA-256 matches original: ${ok ? 'YES' : 'NO (wrong shares or tampered)'}`;
+  $('recoverOut').textContent = dec.decode(plain) + `\n\nSHA-256 matches original: ${ok ? 'YES' : 'NO (wrong shares or tampered)'}`;\n  w.rp_reset();
 });
 
 $('btnFloat').onclick = guard(() => {
-  w.rp_reset();
-  const seed = put(rnd(32)), out = w.rp_alloc(32);
-  const t0 = performance.now();
-  const st = w.execute_dead_mans_float(Number($('days').value), Number($('thresh').value), 200000, seed, out);
-  const ms = (performance.now() - t0).toFixed(0);
-  $('floatOut').textContent = ['LOCKED: heartbeat fresh', 'FLOATING: delay running', 'RELEASED: heir may recover'][st]
-    + `\nchain head: ${hex(take(out, 32))}\ndelay work: ${ms} ms (200000 sequential SHA-256 steps)`;
+  const days = Number($('days').value);
+  if (!Number.isFinite(days) || days < 0 || days > 100000) throw new Error('days must be between 0 and 100000');
+  const now = Math.floor(days * 86400);
+  const state = w.execute_dead_mans_float(now, 0, 86400, 43200);
+  const labels = ['ACTIVE: heartbeat within 24-hour grace', 'FLOATING: grace expired; 12-hour delay window', 'RELEASED (simulated): grace + delay elapsed'];
+  $('floatOut').textContent = labels[state] + '\nSimulation only: no VDF, heartbeat verification, custodian, or key release is running.';
 });
 
 w.rp_reset();
