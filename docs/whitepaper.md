@@ -136,8 +136,8 @@ A passing test suite is regression evidence only. It does not prove cryptographi
 
 ## 7. Required work before production consideration
 
-1. Specify owner-key enrollment and pinning, key rotation/revocation/recovery, and custodian distribution of the authenticated manifest.
-2. Specify key enrollment, rotation, revocation, backup, and compromise recovery.
+1. Specify owner-key enrollment and pinning, key rotation, revocation, backup, and compromise recovery.
+2. Define authenticated custodian enrollment and distribution of the owner public key.
 3. Define custodian authorization, quorum policy, audit logging, and release governance.
 4. Specify heartbeat authenticity, clock authority, grace-period changes, and dispute handling.
 5. Pin dependency versions with a reviewed lockfile; record software provenance and perform dependency/security review.
