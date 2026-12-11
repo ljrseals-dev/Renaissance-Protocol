@@ -44,25 +44,29 @@ $('btnSeal').onclick = guard(() => {
   $('ctOut').textContent = hex(ct);
   key.fill(0); coeffs.fill(0);
   $('sharesOut').textContent = Array.from({ length: N }, (_, i) => `Share ${i + 1}: ` + hex(shares.slice(i * (1 + len), (i + 1) * (1 + len)))).join('\n');
-  last = { ct, hash, len };\n  w.rp_reset();
+  last = { ct, hash, len };
+  w.rp_reset();
 });
 
 $('btnRecover').onclick = guard(() => {
   if (!last) throw new Error('Run Encrypt & Split first');
   const lines = $('sharesIn').value.split('\n').map((l) => l.trim().replace(/^Share \d+:\s*/, '')).filter(Boolean);
   if (lines.length < K) throw new Error(`need ${K} shares`);
+  if (lines.slice(0, K).some((line) => !/^([0-9a-f]{2})+$/i.test(line) || line.length !== 2 * (1 + last.len))) throw new Error('share must be exact-length hexadecimal');
   const sh = lines.slice(0, K).map(unhex);
   if (sh.some((s) => s.length !== 1 + last.len)) throw new Error('share length mismatch');
   w.rp_reset();
   const sp = put(Uint8Array.from(sh.flatMap((s) => Array.from(s)))), kp = w.rp_alloc(last.len);
-  if (w.recover_secret(sp, K, last.len, kp) !== 0) throw new Error('recover failed (duplicate or invalid shares)');\n  sh.forEach((share) => share.fill(0));
+  if (w.recover_secret(sp, K, last.len, kp) !== 0) throw new Error('recover failed (duplicate or invalid shares)');
+  sh.forEach((share) => share.fill(0));
   const cp = put(last.ct), pp = w.rp_alloc(last.len);
   w.otp_xor(cp, kp, last.len, pp);
   const plain = take(pp, last.len);
   const hp = put(plain), op = w.rp_alloc(32);
   w.sha256(hp, last.len, op);
   const ok = hex(take(op, 32)) === hex(last.hash);
-  $('recoverOut').textContent = dec.decode(plain) + `\n\nSHA-256 matches original: ${ok ? 'YES' : 'NO (wrong shares or tampered)'}`;\n  w.rp_reset();
+  $('recoverOut').textContent = dec.decode(plain) + `\n\nSHA-256 matches original: ${ok ? 'YES' : 'NO (wrong shares or tampered)'}`;
+  w.rp_reset();
 });
 
 $('btnFloat').onclick = guard(() => {
