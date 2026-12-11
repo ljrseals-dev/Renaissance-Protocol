@@ -17,7 +17,7 @@
 <button id="btnRecover">Reconstruct key and decrypt</button><pre id="recoverOut">--</pre></div>
 <div id="float" class="panel" style="display:none"><h2>Dead Man's Float (simulation)</h2>
 <label>Days since last heartbeat</label><input id="days" type="number" value="3">
-<label>Threshold days</label><input id="thresh" type="number" value="1">
+<p>Simulation parameters: 24-hour grace period plus a 12-hour delay window. No release is performed.</p>
 <button id="btnFloat">Run float check</button><pre id="floatOut">--</pre></div>
 <div id="threat" class="panel" style="display:none"><h2>Threat Model (from C++ source)</h2><pre id="threatOut" class="tm">--</pre></div>
 <script type="module" src="app.js"></script>
