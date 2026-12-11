@@ -1,21 +1,49 @@
-# The Renaissance Protocol: A Hybrid Framework for Passive Survivability
+# The Renaissance Protocol: Hybrid Recovery and Passive Survivability
 
 Lewis James Seals Jr. and Laila Star Seals
 
-## Abstract
-A payload is hashed (SHA-256), encrypted with a one-time pad, and the pad key is split with Shamir's scheme (3 of 5, GF(256)) so any three custodians can recover it after a lockout. A Dead Man's Float decides when recovery is allowed to proceed if the owner is incapacitated. A post-quantum key-encapsulation layer (ML-KEM) is specified but left to an audited library.
+## Scope
 
-## Cryptographic architecture
-- **Layer 1, OTP.** `C = P xor K`, K uniform, as long as P, never reused. Perfect secrecy holds only while K stays secret. Reusing K leaks `P1 xor P2`.
-- **Layer 2, PQC (specified, not implemented).** Wrap K to an heir's ML-KEM public key via liboqs. From that point total secrecy is bounded by the KEM, not by the pad.
-- **Layer 3, Shamir.** f(x) = K + a1 x + a2 x^2 over GF(256) (polynomial 0x11b, generator 3). Any 3 points determine f, 2 points give no information about K. Share = x byte followed by f(x) bytes.
-- **Layer 4, Dead Man's Float.** Heartbeat older than the threshold starts a sequential SHA-256 chain. A hash chain is not a verifiable delay function: it has no short proof and the verifier must redo the work. Delay alone cannot hide a secret, so release must be enforced by a custodian.
+This document describes the JavaScript reference implementation in `reference-js/`. It is not a security certification or an independent cryptographic audit. The C++ engine, web UI, and reference implementation are separate artifacts; passing the JavaScript tests does not establish that the C++ or browser build has equivalent behavior.
 
-## Threat model (abstracted)
-Maintained as data in `src/threat_model.hpp`. Each entry is {adversary, asset, control, status}. Status is IMPLEMENTED, SIMULATED or NOT COVERED, and the UI prints it straight from the Wasm module. Current gaps: quantum attacker on the key in transit, share forgery, cache timing, malicious browser extension or XSS, and early release by a custodian.
+## Implemented reference path
 
-## Limitations
-No audit. Not constant-time. Binary-option regulatory and counterparty risk is unaffected by the cryptography.
+1. **Payload encryption:** a fresh 256-bit random content key encrypts the UTF-8 payload with AES-256-GCM using a fresh 96-bit nonce and fixed protocol AAD (`renaissance-v3`). The GCM tag is part of the ciphertext.
+2. **Threshold recovery:** the content key is split with the `shamir-secret-sharing` package. The default is 3-of-5. Any three distinct shares reconstruct the key; fewer than three are rejected by the recovery API.
+3. **Share integrity:** each share is signed with an ephemeral Ed25519 key. The signature covers the protocol version, random package identifier, threshold, AES-GCM nonce and ciphertext, embedded signer public key, and complete share bytes. The verifier rejects malformed signatures, altered envelope metadata, invalid signatures, and duplicate share material.
+4. **Heir escrow:** when an heir ML-KEM-768 public key is supplied, the content key is encrypted under a key derived from the ML-KEM shared secret using AES-256-GCM. The heir path requires the corresponding ML-KEM private key.
+
+## Trust boundary and limitations
+
+The Ed25519 public key is embedded in the package and is not authenticated out-of-band. Therefore, these signatures provide package-relative integrity: they detect accidental or partial alteration and prevent a party from changing a share while retaining its signature. They do **not** prove who created the package against an attacker able to replace the entire package, signer key, and shares together. A production deployment needs an independently authenticated package fingerprint or an owner signing key whose public key is provisioned through a trusted channel.
+
+The package identifier is a random 128-bit identifier, not a substitute for an authenticated package manifest. The heir escrow is a separate recovery route; it does not require Shamir shares. The application or custodian must protect and release the heir blob according to its own policy.
+
+## Dead Man's Float
+
+`floatStatus` is a deterministic timing state machine with ACTIVE, FLOATING, and RELEASED states. It does not monitor a heartbeat, run a delay function, prove incapacitation, or enforce release. Those responsibilities belong to an external, explicitly trusted custodian. A client-side clock is not a trustworthy release authority.
+
+## Threat model and non-goals
+
+The reference code uses standard cryptographic libraries rather than a custom GF(256) implementation. It does not claim constant-time behavior at the application layer, resistance to compromised endpoints, browser extensions, XSS, malicious custodians, early escrow release, denial of service, coercion, or compromise of the heir private key. Key zeroization in JavaScript is best-effort and cannot guarantee removal of copies made by the runtime.
+
+The protocol does not make financial products, counterparties, or transactions safe or compliant. Do not use this reference implementation to protect production assets until it has undergone independent design review, implementation review, dependency review, and deployment-specific testing.
+
+## Verification
+
+Run the reference suite from this directory:
+
+```sh
+cd reference-js
+npm ci
+npm test
+```
+
+The suite exercises all ten 3-of-5 combinations, heir recovery, invalid and duplicate shares, cross-package replay, package-envelope tampering, and timing-state boundaries. A passing test suite is regression evidence only, not proof of cryptographic security.
 
 ## References
-Shannon (1949); Shamir (1979); NIST FIPS 180-4 and FIPS 203; Boneh, Bunz and Fisch (2018).
+
+- A. Shamir, “How to Share a Secret,” Communications of the ACM, 1979.
+- NIST FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard.
+- NIST FIPS 186-5, Digital Signature Standard.
+- NIST FIPS 197, Advanced Encryption Standard.
