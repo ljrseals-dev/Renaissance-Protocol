@@ -12,7 +12,7 @@ void otp_xor(const uint8_t*, const uint8_t*, size_t, uint8_t*);
 int split_secret(const uint8_t*, size_t, int, int, const uint8_t*, uint8_t*);
 int recover_secret(const uint8_t*, int, size_t, uint8_t*);
 int execute_dead_mans_float(uint32_t, uint32_t, uint32_t, uint32_t);
-int threat_model_report(char*, size_t); }
+int threat_model_report(char*, size_t); uint8_t* rp_alloc(size_t); void rp_reset(); }
 static std::string hex(const uint8_t* p, size_t n){ std::string s; char b[3]; for(size_t i=0;i<n;i++){snprintf(b,3,"%02x",p[i]); s+=b;} return s; }
 static std::string H(const std::string& m){ uint8_t o[32]; sha256((const uint8_t*)m.data(), m.size(), o); return hex(o,32); }
 int main(){
@@ -56,5 +56,5 @@ int main(){
   assert(split_secret(sec,L,3,5,nullptr,sh)==-1);
   assert(recover_secret(nullptr,3,L,sec)==-1);
   assert(recover_secret(sh,3,4001,sec)==-1);
-  char rep[2048]; assert(threat_model_report(rep,sizeof rep)>100);
+  // Arena reset wipes bytes before making the storage reusable.\n  uint8_t* arena_probe = rp_alloc(16); assert(arena_probe != nullptr);\n  memset(arena_probe, 0xA5, 16); rp_reset();\n  for (int i=0;i<16;i++) assert(arena_probe[i] == 0);\n  char rep[2048]; assert(threat_model_report(rep,sizeof rep)>100);
   puts("all C++ tests passed"); puts(rep); }
