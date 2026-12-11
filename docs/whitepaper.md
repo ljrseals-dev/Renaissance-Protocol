@@ -68,7 +68,8 @@ The new `engine-cpp/` target is a separate native library. It requires C++17, CM
 - Cryptographically random Shamir coefficients from OpenSSL `RAND_bytes`.
 - Threshold recovery with duplicate-coordinate and malformed-share rejection.
 - Verification against an independently supplied owner public key.
-- Native regression tests for all ten 3-of-5 subsets, wrong-owner rejection, manifest tampering, share tampering, duplicate shares, and invalid threshold parameters.
+- Native regression tests for all ten 3-of-5 subsets, wrong-owner rejection, manifest tampering, share tampering, duplicate shares, invalid threshold parameters, and serialized-envelope round trips/rejection cases.
+- A bounded `RNPACK3` envelope for package metadata and signed shares.
 
 Build and test commands:
 
@@ -84,7 +85,7 @@ The native target does **not** yet implement ML-KEM-768 heir escrow. That recove
 
 The native Shamir share representation is a byte sequence `[x | y-bytes]`. The JavaScript reference delegates share encoding to `shamir-secret-sharing`. Byte-for-byte interoperability has not been demonstrated. Do not exchange shares between the native and JavaScript implementations until cross-language golden fixtures and round-trip tests prove compatibility.
 
-The native runtime is currently an in-memory UTF-8 API. A durable package serialization format, bounded streaming payload I/O, persistent storage, native heir escrow, and a production service layer remain future work.
+The native runtime includes a bounded, versioned `RNPACK3` binary envelope for package metadata and signed shares, with strict decoding limits and malformed/trailing-input rejection. This is serialization framing, not encryption at rest. The API remains in-memory UTF-8; bounded streaming payload I/O, crash-safe storage, persistent key custody, native heir escrow, and a production service layer remain future work.
 
 ### 3.3 Earlier C++/WebAssembly application
 
