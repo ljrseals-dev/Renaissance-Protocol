@@ -17,7 +17,7 @@ assert.equal(s.package.ownerPublicKey, owner.publicKey);
 const unrelatedOwner = generateOwnerKeys();
 assert.equal(verifyShares(s.package, s.shares, unrelatedOwner.publicKey).valid.length, 0);
 assert.match(verifyShares(s.package, s.shares, unrelatedOwner.publicKey).invalid[0].reason, /untrusted package owner/);
-assert.throws(() => seal(msg, heir.publicKey), /owner secret key/);
+await assert.rejects(seal(msg, heir.publicKey), /owner secret key/);
 
 // Every 3-of-5 combination must recover (10 combinations).
 for (let a = 0; a < 5; a++) {
