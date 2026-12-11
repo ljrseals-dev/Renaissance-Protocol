@@ -154,12 +154,16 @@ extern "C" KEEP int execute_dead_mans_float(uint32_t now, uint32_t last_heartbea
 static uint8_t arena[1 << 16];
 static size_t arena_used = 0;
 extern "C" KEEP uint8_t* rp_alloc(size_t n) {
-    if (n > sizeof arena || n > SIZE_MAX - 15) return nullptr;
+    if (n > sizeof arena) return nullptr;
     n = (n + 15) & ~(size_t)15;
     if (arena_used > sizeof arena || n > sizeof arena - arena_used) return nullptr;
     uint8_t* p = arena + arena_used; arena_used += n; return p;
 }
-extern "C" KEEP void rp_reset() {\n    volatile uint8_t* p = arena;\n    for (size_t i = 0; i < arena_used; ++i) p[i] = 0;\n    arena_used = 0;\n}
+extern "C" KEEP void rp_reset() {
+    volatile uint8_t* p = arena;
+    for (size_t i = 0; i < arena_used; ++i) p[i] = 0;
+    arena_used = 0;
+}
 
 // ---------- Threat model export ----------
 extern "C" KEEP int threat_model_report(char* out, size_t cap) { return (int)rp::report(out, cap); }
