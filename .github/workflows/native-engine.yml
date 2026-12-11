@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - rc1.1-cpp-native-runtime
+      - rc1.2-native-package-format
 
 permissions:
   contents: read
