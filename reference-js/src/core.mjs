@@ -131,7 +131,7 @@ export function verifyShares(pkg, signedShares, trustedOwnerPublicKeyHex) {
   signedShares.forEach((entry, index) => {
     try {
       if (typeof entry !== 'string') throw new Error('share must be a string');
-      const pieces = entry.trim().replace(/^Share \\d+:\\s*/, '').split(':');
+      const pieces = entry.trim().replace(/^Share \d+:\s*/, '').split(':');
       if (pieces.length !== 2) throw new Error('malformed signed share');
       const [shareHex, sigHex] = pieces;
       const share = fromHex(shareHex), sig = fromHex(sigHex);
