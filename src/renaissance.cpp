@@ -95,7 +95,7 @@ static inline uint8_t gdiv(uint8_t a, uint8_t b) { return a ? gf_exp[gf_log[a] +
 // coeffs: len*(k-1) random bytes from the caller. out: n shares of (1 + len) bytes: [x | y...], x = 1..n.
 // Returns 0 on success, -1 on bad parameters.
 extern "C" KEEP int split_secret(const uint8_t* secret, size_t len, int k, int n, const uint8_t* coeffs, uint8_t* out) {
-    if (k < 2 || n < k || n > 255 || !len) return -1;
+    if (!secret || !coeffs || !out || k < 2 || n < k || n > 255 || !len || len > 4000) return -1;
     gf_init();
     for (int s = 0; s < n; s++) {
         uint8_t x = (uint8_t)(s + 1);
@@ -112,7 +112,7 @@ extern "C" KEEP int split_secret(const uint8_t* secret, size_t len, int k, int n
 
 // shares: k shares of (1 + len) bytes each, distinct x. Returns 0 on success, -1 on bad/duplicate x.
 extern "C" KEEP int recover_secret(const uint8_t* shares, int k, size_t len, uint8_t* out) {
-    if (k < 2 || !len) return -1;
+    if (!shares || !out || k < 2 || k > 255 || !len || len > 4000) return -1;
     gf_init();
     for (int i = 0; i < k; i++) {
         uint8_t xi = shares[(size_t)i * (1 + len)];
@@ -139,24 +139,27 @@ extern "C" KEEP int recover_secret(const uint8_t* shares, int k, size_t len, uin
 // It is NOT a verifiable delay function (no succinct proof), and nothing here hides a secret by itself.
 // Returns 0 = LOCKED (heartbeat fresh), 1 = FLOATING (delay not yet elapsed), 2 = RELEASED.
 // out_digest receives the chain head so the UI can show work was done.
-extern "C" KEEP int execute_dead_mans_float(int days_since_heartbeat, int threshold_days,
-                                            uint32_t delay_iterations, const uint8_t seed[32], uint8_t out_digest[32]) {
-    uint8_t cur[32]; __builtin_memcpy(cur, seed, 32);
-    if (days_since_heartbeat <= threshold_days) { __builtin_memcpy(out_digest, cur, 32); return 0; }
-    for (uint32_t i = 0; i < delay_iterations; i++) sha256(cur, 32, cur);
-    __builtin_memcpy(out_digest, cur, 32);
-    return (days_since_heartbeat >= threshold_days + 1) ? 2 : 1;
+extern "C" KEEP int execute_dead_mans_float(uint32_t now, uint32_t last_heartbeat,
+                                            uint32_t grace_seconds, uint32_t delay_seconds) {
+    // State calculation only. No VDF, trusted clock, heartbeat service, custodian, or release.
+    if (now <= last_heartbeat) return 0;
+    const uint64_t idle = (uint64_t)now - (uint64_t)last_heartbeat;
+    const uint64_t release_at = (uint64_t)grace_seconds + (uint64_t)delay_seconds;
+    if (idle <= grace_seconds) return 0;
+    if (idle <= release_at) return 1;
+    return 2;
 }
 
 // ---------- Wasm memory helpers: tiny bump arena so JS needs no malloc ----------
 static uint8_t arena[1 << 16];
 static size_t arena_used = 0;
 extern "C" KEEP uint8_t* rp_alloc(size_t n) {
+    if (n > sizeof arena || n > SIZE_MAX - 15) return nullptr;
     n = (n + 15) & ~(size_t)15;
-    if (n > sizeof arena - arena_used) return nullptr;
+    if (arena_used > sizeof arena || n > sizeof arena - arena_used) return nullptr;
     uint8_t* p = arena + arena_used; arena_used += n; return p;
 }
-extern "C" KEEP void rp_reset() { arena_used = 0; }
+extern "C" KEEP void rp_reset() {\n    volatile uint8_t* p = arena;\n    for (size_t i = 0; i < arena_used; ++i) p[i] = 0;\n    arena_used = 0;\n}
 
 // ---------- Threat model export ----------
 extern "C" KEEP int threat_model_report(char* out, size_t cap) { return (int)rp::report(out, cap); }
