@@ -26,6 +26,9 @@ using PKeyCtx = std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
 
 constexpr std::uint8_t kAesReduction = 0x1b;
 constexpr char kHex[] = "0123456789abcdef";
+constexpr std::size_t kMaxEnvelopeBytes = 64U * 1024U * 1024U;
+constexpr std::size_t kMaxCiphertextHex = 60U * 1024U * 1024U;
+constexpr char kEnvelopeMagic[] = {'R','N','P','A','C','K','3','\\0'};
 
 struct WipeOnExit {
     Bytes& bytes;
@@ -58,6 +61,60 @@ Bytes from_hex(const std::string& value) {
         out[i] = static_cast<std::uint8_t>((hi << 4) | lo);
     }
     return out;
+}
+
+void append_u32(std::string& out, std::uint32_t value) {
+    out.push_back(static_cast<char>((value >> 24) & 0xff));
+    out.push_back(static_cast<char>((value >> 16) & 0xff));
+    out.push_back(static_cast<char>((value >> 8) & 0xff));
+    out.push_back(static_cast<char>(value & 0xff));
+}
+
+std::uint32_t read_u32(const std::string& input, std::size_t& offset) {
+    if (input.size() - offset < 4) throw std::invalid_argument("truncated package envelope");
+    const auto* p = reinterpret_cast<const unsigned char*>(input.data() + offset);
+    offset += 4;
+    return (static_cast<std::uint32_t>(p[0]) << 24) |
+           (static_cast<std::uint32_t>(p[1]) << 16) |
+           (static_cast<std::uint32_t>(p[2]) << 8) |
+           static_cast<std::uint32_t>(p[3]);
+}
+
+void append_field(std::string& out, const std::string& value) {
+    if (value.size() > kMaxEnvelopeBytes || value.size() > UINT32_MAX)
+        throw std::length_error("package field exceeds serialization limit");
+    append_u32(out, static_cast<std::uint32_t>(value.size()));
+    out.append(value);
+}
+
+std::string read_field(const std::string& input, std::size_t& offset, std::size_t maximum) {
+    const auto length = static_cast<std::size_t>(read_u32(input, offset));
+    if (length > maximum || length > input.size() - offset)
+        throw std::invalid_argument("invalid or truncated package field");
+    std::string value(input.data() + offset, length);
+    offset += length;
+    return value;
+}
+
+void validate_serializable(const SealedPackage& sealed) {
+    const auto& pkg = sealed.package;
+    if (pkg.version != 3 || pkg.threshold < 2 || pkg.threshold > 255 ||
+        sealed.signed_shares.size() < pkg.threshold || sealed.signed_shares.size() > 255)
+        throw std::invalid_argument("invalid package envelope metadata");
+    if (from_hex(pkg.package_id_hex).size() != 16 ||
+        from_hex(pkg.iv_hex).size() != 12 ||
+        from_hex(pkg.ciphertext_hex).size() < 16 ||
+        pkg.ciphertext_hex.size() > kMaxCiphertextHex ||
+        from_hex(pkg.owner_public_key_hex).size() != 32 ||
+        from_hex(pkg.owner_signature_hex).size() != 64)
+        throw std::invalid_argument("invalid package envelope field size");
+    std::set<unsigned> coordinates;
+    for (const auto& entry : sealed.signed_shares) {
+        const auto parsed = parse_share(entry);
+        if (parsed.bytes.size() != 33 || !coordinates.insert(parsed.bytes[0]).second ||
+            parsed.bytes[0] == 0)
+            throw std::invalid_argument("invalid or duplicate serialized share");
+    }
 }
 
 Bytes random_bytes(std::size_t count) {
@@ -395,6 +452,47 @@ std::string open_with_shares(const Package& pkg, const std::vector<std::string>&
         for (auto& share : shares) if (!share.empty()) OPENSSL_cleanse(share.data(), share.size());
         throw;
     }
+}
+
+std::string serialize_package(const SealedPackage& sealed) {
+    validate_serializable(sealed);
+    std::string out(kEnvelopeMagic, sizeof(kEnvelopeMagic));
+    append_u32(out, sealed.package.version);
+    append_u32(out, sealed.package.threshold);
+    append_field(out, sealed.package.package_id_hex);
+    append_field(out, sealed.package.iv_hex);
+    append_field(out, sealed.package.ciphertext_hex);
+    append_field(out, sealed.package.owner_public_key_hex);
+    append_field(out, sealed.package.owner_signature_hex);
+    append_u32(out, static_cast<std::uint32_t>(sealed.signed_shares.size()));
+    for (const auto& share : sealed.signed_shares) append_field(out, share);
+    if (out.size() > kMaxEnvelopeBytes) throw std::length_error("package envelope exceeds 64 MiB");
+    return out;
+}
+
+SealedPackage deserialize_package(const std::string& encoded) {
+    if (encoded.size() < sizeof(kEnvelopeMagic) || encoded.size() > kMaxEnvelopeBytes)
+        throw std::invalid_argument("invalid package envelope size");
+    if (!std::equal(std::begin(kEnvelopeMagic), std::end(kEnvelopeMagic), encoded.begin()))
+        throw std::invalid_argument("invalid package envelope magic");
+    std::size_t offset = sizeof(kEnvelopeMagic);
+    SealedPackage sealed;
+    sealed.package.version = read_u32(encoded, offset);
+    sealed.package.threshold = read_u32(encoded, offset);
+    sealed.package.package_id_hex = read_field(encoded, offset, 32);
+    sealed.package.iv_hex = read_field(encoded, offset, 24);
+    sealed.package.ciphertext_hex = read_field(encoded, offset, kMaxCiphertextHex);
+    sealed.package.owner_public_key_hex = read_field(encoded, offset, 64);
+    sealed.package.owner_signature_hex = read_field(encoded, offset, 128);
+    const auto share_count = read_u32(encoded, offset);
+    if (share_count > 255 || share_count < sealed.package.threshold)
+        throw std::invalid_argument("invalid serialized share count");
+    sealed.signed_shares.reserve(share_count);
+    for (std::uint32_t i = 0; i < share_count; ++i)
+        sealed.signed_shares.push_back(read_field(encoded, offset, 8192));
+    if (offset != encoded.size()) throw std::invalid_argument("trailing bytes in package envelope");
+    validate_serializable(sealed);
+    return sealed;
 }
 
 } // namespace renaissance
