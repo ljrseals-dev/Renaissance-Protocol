@@ -1,0 +1,26 @@
+name: Reference JavaScript tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - rc1.0-authenticated-recovery
+      - rc1.3-cross-language-shamir-fixtures
+
+permissions:
+  contents: read
+
+jobs:
+  reference-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install reference implementation dependencies
+        run: npm install --no-package-lock
+        working-directory: reference-js
+      - name: Run reference and Shamir interoperability tests
+        run: npm test
+        working-directory: reference-js

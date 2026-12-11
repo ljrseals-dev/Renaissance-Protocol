@@ -30,10 +30,10 @@ ctest --test-dir build/engine-cpp --output-on-failure
 ## Deliberate limitations
 
 - ML-KEM-768 heir escrow is **not implemented in this native target yet**. The JS reference remains the only implementation in this repository currently providing that route.
-- The native share byte encoding is [x | y-bytes] and is not yet demonstrated byte-for-byte compatible with the JavaScript `shamir-secret-sharing` package. Do not exchange native and JS shares until cross-language fixtures prove compatibility.
+- Native share bytes use `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` wire layout. The JavaScript test suite now checks a deterministic GF(256) golden vector using the library's `combine()` implementation. This proves the JS decoder accepts the documented layout and field polynomial; it does **not** yet prove that a share emitted by the native runtime can be consumed by JS, or vice versa. End-to-end native↔JS package/share exchange remains unverified.
 - This is not yet a drop-in replacement for the existing WASM UI and is not a security certification.
 - Owner-key enrollment, secure storage, rotation, revocation, backup, and custodian policy remain external responsibilities.
-- Shamir finite-field operations are a correctness-oriented implementation and have not received constant-time review or independent cryptographic audit.
+- Shamir finite-field operations are a correctness-oriented implementation and have not received constant-time review or independent cryptographic audit. The deterministic JavaScript golden vector is an interoperability prerequisite, not an independent cryptographic validation.
 - The native API currently handles in-memory UTF-8 strings. Bounded streaming payload I/O, crash-safe storage, and durable key custody are future work.
 
 Never use this research runtime as the sole protection for irreplaceable or high-value data before independent review.
