@@ -6,7 +6,7 @@
 **JavaScript reference:** `reference-js/`  
 **Native C++ runtime:** `engine-cpp/`  
 **Current review branch:** `rc1.5-correct-shamir-fixture`  
-**Current review:** RC1.3's JavaScript fixture failed because the x=3 polynomial evaluation was incorrect. RC1.5 corrects that single vector byte and awaits exact-head CI; native↔JavaScript runtime exchange remains unproven.
+**Current review:** RC1.3's JavaScript fixture failed because the x=3 polynomial evaluation was incorrect. RC1.5 corrects that single vector byte; exact-head JavaScript, native C++, and legacy WASM CI all passed (runs 48692255047, 48692255165, and 48692255093). Native↔JavaScript runtime exchange remains unproven.
 
 ---
 
@@ -146,7 +146,7 @@ npm install
 npm test
 ```
 
-RC1.3 JavaScript workflow run #1 (`48688926023`) failed because the fixture's x=3 share was wrong: it used `0xe3`, but evaluating `f(x) = 0x42 + 0x13*x + 0x37*x^2` in GF(256) with reduction polynomial `0x11b` gives `f(3) = 0x9c`. RC1.5 updates the fixture to `[0x9c, 0x03]` and continues to exercise all four 3-of-4 subsets through the actual `shamir-secret-sharing` `combine()` implementation. Exact-head CI is pending. Native C++ tests and JavaScript fixture tests have not yet demonstrated end-to-end runtime exchange; a deterministic decoder vector alone is not a complete interoperability proof.
+RC1.3 JavaScript workflow run #1 (`48688926023`) failed because the fixture's x=3 share was wrong: it used `0xe3`, but evaluating `f(x) = 0x42 + 0x13*x + 0x37*x^2` in GF(256) with reduction polynomial `0x11b` gives `f(3) = 0x9c`. RC1.5 updates the fixture to `[0x9c, 0x03]` and continues to exercise all four 3-of-4 subsets through the actual `shamir-secret-sharing` `combine()` implementation. Exact-head JavaScript CI run #14 (`48692255047`) passed; native C++ run #24 (`48692255165`) and WASM hardening run #13 (`48692255093`) also passed. Native C++ tests and JavaScript fixture tests have not yet demonstrated end-to-end runtime exchange; a deterministic decoder vector alone is not a complete interoperability proof.
 
 A passing test suite is regression evidence only. It does not prove cryptographic security, implementation parity, correct key custody, or production suitability.
 
