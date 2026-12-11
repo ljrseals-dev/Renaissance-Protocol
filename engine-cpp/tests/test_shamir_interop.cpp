@@ -1,5 +1,6 @@
 // Cross-runtime Shamir exchange harness; test-only executable.
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
