@@ -83,6 +83,7 @@ export async function seal(text, heirPublicKeyHex, {
       threshold < 2 || shares < threshold || shares > 255) {
     throw new RangeError('require 2 <= threshold <= shares <= 255');
   }
+  if (typeof ownerSecretKeyHex !== 'string') throw new Error('owner secret key required');
   const ownerSecretKey = fromHex(ownerSecretKeyHex);
   if (ownerSecretKey.length !== 32) throw new Error('owner secret key must be 32 bytes');
   const ownerPublicKey = toHex(ed25519.getPublicKey(ownerSecretKey));
