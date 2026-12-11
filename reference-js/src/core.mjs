@@ -2,6 +2,7 @@
 // AES-256-GCM (WebCrypto) + Shamir 3-of-5 (shamir-secret-sharing, audited) + ML-KEM-768 (@noble/post-quantum, FIPS 203).
 import { split, combine } from 'shamir-secret-sharing';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
+import { ed25519 } from '@noble/curves/ed25519.js';
 
 const subtle = globalThis.crypto.subtle;
 const rand = (n) => globalThis.crypto.getRandomValues(new Uint8Array(n));
@@ -43,12 +44,46 @@ export async function seal(text, heirPublicKeyHex, { threshold = 3, shares = 5 }
     heirBlob = { kem: toHex(cipherText), ...(await aesSeal(sharedSecret, key, aad)) };
   }
   key.fill(0);
-  return { package: { v: 3, threshold, ...box }, shares: parts.map(toHex), heirBlob };
+  // Share authentication: Ed25519 signature over (package id, share). The signing secret key is
+  // discarded after sealing, so nobody (including a custodian) can forge a share later, and anyone
+  // holding the package can verify shares with the public key. A shared MAC key would not work:
+  // the heir recovering after the owner is gone would not have it.
+  const sk = ed25519.utils.randomSecretKey();
+  const pkg = { v: 3, threshold, ...box, signerPublicKey: toHex(ed25519.getPublicKey(sk)) };
+  const signed = parts.map((p) => {
+    const h = toHex(p);
+    return `${h}:${toHex(ed25519.sign(shareMsg(pkg, h), sk))}`;
+  });
+  sk.fill(0);
+  return { package: pkg, shares: signed, heirBlob };
+}
+
+const shareMsg = (pkg, shareHex) => enc.encode(`renaissance-v3-share|${pkg.iv}|${shareHex}`);
+
+/** Check each signed share. Returns { valid: [shareHex], invalid: [{ index, reason }] }. */
+export function verifyShares(pkg, signedShares) {
+  const valid = [], invalid = [];
+  signedShares.forEach((str, index) => {
+    try {
+      const [h, sig] = String(str).trim().replace(/^Share \d+:\s*/, '').split(':');
+      if (!h || !sig) throw new Error('missing signature');
+      if (!ed25519.verify(fromHex(sig), shareMsg(pkg, h), fromHex(pkg.signerPublicKey))) throw new Error('bad signature');
+      valid.push(h);
+    } catch (e) { invalid.push({ index, reason: e.message }); }
+  });
+  return { valid, invalid };
+}
+
+export class TamperError extends Error {
+  constructor(invalid) { super('Tamper detected on share(s): ' + invalid.map((i) => i.index + 1).join(', ')); this.invalid = invalid; }
 }
 
 /** Recover with any `threshold` shares. */
-export async function openWithShares(pkg, shareHexes) {
-  const key = await combine(shareHexes.map(fromHex));
+export async function openWithShares(pkg, signedShares) {
+  const { valid, invalid } = verifyShares(pkg, signedShares);
+  if (invalid.length) throw new TamperError(invalid);          // refuse to do any math on a bad set
+  if (valid.length < pkg.threshold) throw new Error(`need ${pkg.threshold} shares`);
+  const key = await combine(valid.map(fromHex));
   return dec.decode(await aesOpen(key, pkg, enc.encode('renaissance-v3')));
 }
 

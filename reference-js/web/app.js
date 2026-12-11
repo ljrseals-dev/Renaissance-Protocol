@@ -1,4 +1,4 @@
-import { generateHeirKeys, seal, openWithShares, openAsHeir, floatStatus } from '../src/core.mjs';
+import { generateHeirKeys, seal, openWithShares, openAsHeir, floatStatus, verifyShares, TamperError } from '../src/core.mjs';
 const $ = (id) => document.getElementById(id);
 let state = { heir: null, sealed: null, last: Date.now() };
 window.showTab = (id, el) => {
@@ -18,7 +18,16 @@ $('btnSeal').onclick = guard(async () => {
 $('btnRecover').onclick = guard(async () => {
   if (!state.sealed) throw new Error('Seal a payload first');
   const shares = $('sharesIn').value.split('\n').map((l) => l.trim().replace(/^Share \d+:\s*/, '')).filter(Boolean);
-  $('recoverOut').textContent = await openWithShares(state.sealed.package, shares);
+  const out = $('recoverOut');
+  out.style.color = '';
+  const { valid, invalid } = verifyShares(state.sealed.package, shares);
+  out.textContent = shares.map((_, i) => `Share ${i + 1}: ` + (invalid.find((x) => x.index === i) ? 'INVALID (' + invalid.find((x) => x.index === i).reason + ')' : 'signature OK')).join('\n');
+  try {
+    out.textContent += '\n\n' + await openWithShares(state.sealed.package, shares);
+  } catch (e) {
+    if (e instanceof TamperError) { out.style.color = '#ff4d4d'; out.textContent = 'TAMPER DETECTED. Reconstruction aborted.\n\n' + out.textContent; }
+    else throw e;
+  }
 });
 function render() {
   const h = 3600e3;

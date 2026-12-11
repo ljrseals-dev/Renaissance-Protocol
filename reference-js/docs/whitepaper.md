@@ -1,4 +1,4 @@
-# The Renaissance Protocol: Loss-Resilient Encryption with Post-Quantum Heir Escrow
+# The Renaissance Protocol v3: Authenticated Shares and Post-Quantum Heir Escrow
 
 Lewis James Seals Jr. and Laila Star Seals
 
@@ -25,6 +25,32 @@ A payload is encrypted once under a random AES-256-GCM key. That key is protecte
 | Premature release by custodian | Not covered; use multi-party or on-chain custodian |
 | Malicious extension or XSS | Not covered; use a desktop shell with strict CSP |
 | Side channels | WebCrypto and noble are the best available in-browser |
+
+## v3 additions
+
+### Share authentication (implemented)
+Each share is signed with Ed25519 over `renaissance-v3-share | package id | share`. The signing secret key is erased right after sealing and the public key travels in the package. Recovery verifies every share before any interpolation and aborts with `TamperError` naming the bad shares. Binding the package id stops a share from another package being substituted.
+
+Why a signature and not an HMAC: an HMAC needs a secret key at verification time. The people who recover after the owner is gone (the heir, the custodians) would not have it, and giving it to them lets them forge shares. A public-key signature can be checked by anyone and forged by no one.
+
+Trade-off: the signing key is gone, so shares can never be re-issued under the same package. Re-sealing creates a new package.
+
+AES-GCM already rejects a wrong key, so a bad share cannot silently produce wrong plaintext. Signatures add something different: they say which share is bad, so a rogue custodian can be identified and the other valid shares used.
+
+### Premature custodian release (open)
+A custodian who holds the heir blob can hand it over early, and nothing in this code prevents that. A tempting fix is to derive a "time key" from the release timestamp. That adds no security: the timestamp is public, so anyone can compute the key. A time lock must depend on something nobody can compute early. Real options:
+1. **Threshold time-lock encryption** against a randomness beacon such as drand (the `tlock` scheme). The key becomes derivable only when the beacon publishes a round at the release time. This trusts the beacon's threshold of operators and needs network access.
+2. **Time-lock puzzles** (repeated squaring). They need no third party, but the delay depends on the solver's hardware speed and is hard to calibrate.
+3. **Multi-party custody**: several independent custodians must each agree before the blob is released.
+
+None is implemented here. The Float state machine is still advisory until one of these is added.
+
+### Threat model delta
+| Threat | v2 | v3 |
+|---|---|---|
+| Forged or swapped share | open | mitigated (Ed25519) |
+| Share from another package | open | mitigated (package id bound) |
+| Early release by custodian | open | open (see above) |
 
 ## Limitations
 No independent audit. Heartbeat authenticity is not modeled. Shares are unauthenticated. Regulatory and counterparty risk of binary options is unaffected by the cryptography.

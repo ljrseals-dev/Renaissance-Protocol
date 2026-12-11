@@ -10,9 +10,9 @@
 <div id="encrypt" class="panel"><h2>Encrypt &amp; Split</h2>
 <label>Payload</label><input id="payload" value="CALL_BTC_USD_STRIKE_65000_EXPIRY_60S">
 <button id="btnHeir">New heir keys</button><button id="btnSeal">Seal &amp; 5 shares</button>
-<pre id="heirOut">--</pre><p>Package:</p><pre id="pkgOut">--</pre><p>Shares:</p><pre id="sharesOut">--</pre></div>
+<pre id="heirOut">--</pre><p>Package:</p><pre id="pkgOut">--</pre><p>Signed shares (share:signature):</p><pre id="sharesOut">--</pre></div>
 <div id="recover" class="panel" style="display:none"><h2>Recover (locked out)</h2>
-<label>Paste any 3 shares, one per line</label><textarea id="sharesIn" rows="4"></textarea>
+<label>Paste any 3 signed shares, one per line</label><textarea id="sharesIn" rows="4"></textarea>
 <button id="btnRecover">Recover</button><pre id="recoverOut">--</pre></div>
 <div id="float" class="panel" style="display:none"><h2>Dead Man's Float</h2>
 <p>Heartbeat every 24 h, then a 12 h grace window, then the heir blob is released. Simulated clock: skip ahead to test.</p>

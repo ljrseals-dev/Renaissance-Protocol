@@ -10,6 +10,7 @@
     "start": "npm run build && npx http-server web -p 8080"
   },
   "dependencies": {
+    "@noble/curves": "^2.5.0",
     "@noble/post-quantum": "^0.8.0",
     "shamir-secret-sharing": "^0.0.4"
   },
