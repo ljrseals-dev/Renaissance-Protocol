@@ -1,0 +1,168 @@
+[
+  {
+    "id": 1,
+    "equation": "x**2 - 5*x + 6 = 0",
+    "type": "quadratic",
+    "expected_note": "x = 2, x = 3",
+    "solver_answer": "x = 2, x = 3",
+    "success": true,
+    "method": "quadratic",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: x**2 - 5*x + 6 = 0\"\n:\"Method: quadratic\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 2.0\n:Disp 3.0\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0) | Candidate 2 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(x**2 - 5*x + 6, 0)",
+      "Classified as: quadratic (variables: ['x'])",
+      "Quadratic equation. Expanding and applying quadratic formula / factoring.",
+      "Standard form: x**2 - 5*x + 6 = 0",
+      "Factored: (x - 3)*(x - 2) = 0"
+    ]
+  },
+  {
+    "id": 2,
+    "equation": "2*x + 3 = 7",
+    "type": "linear",
+    "expected_note": "x = 2",
+    "solver_answer": "x = 2",
+    "success": true,
+    "method": "linear",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: 2*x + 3 = 7\"\n:\"Method: linear\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 2.0\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(2*x + 3, 7)",
+      "Classified as: linear (variables: ['x'])",
+      "Linear equation detected. Isolating the variable."
+    ]
+  },
+  {
+    "id": 3,
+    "equation": "3*x - 4*y = 5; x + 2*y = 3",
+    "type": "system",
+    "expected_note": "contains x and y values satisfying both",
+    "solver_answer": "Solution 1: x = 11/5, y = 2/5",
+    "success": true,
+    "method": "system_solve",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: 3*x - 4*y = 5; x + 2*y = 3\"\n:\"Method: system_solve\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Input \"Y=?\",Y\n:Disp \"SEE FULL STEPS\"\n:Disp \"ON COMPUTER\"\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0, 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(3*x - 4*y, 5), Eq(x + 2*y, 3)",
+      "Classified as: system (variables: ['x', 'y'])",
+      "Using sympy.solve on the system."
+    ]
+  },
+  {
+    "id": 4,
+    "equation": "x**3 - 6*x**2 + 11*x - 6 = 0",
+    "type": "polynomial",
+    "expected_note": "x = 1, x = 2, x = 3",
+    "solver_answer": "x = 1, x = 2, x = 3",
+    "success": true,
+    "method": "polynomial",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: x**3 - 6*x**2 + 11*x - 6 = 0\"\n:\"Method: polynomial\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 1.0\n:Disp 2.0\n:Disp 3.0\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0) | Candidate 2 residual(s): 0 (should be ~0) | Candidate 3 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(x**3 - 6*x**2 + 11*x - 6, 0)",
+      "Classified as: polynomial (variables: ['x'])",
+      "Higher-degree polynomial. Attempting exact solve / factor.",
+      "Expanded: x**3 - 6*x**2 + 11*x - 6 = 0"
+    ]
+  },
+  {
+    "id": 5,
+    "equation": "sin(x) = 1/2",
+    "type": "trig",
+    "expected_note": "principal solutions near pi/6 and 5*pi/6 (plus periods)",
+    "solver_answer": "x = pi/6, x = 5*pi/6",
+    "success": true,
+    "method": "linear",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: sin(x) = 1/2\"\n:\"Method: linear\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 0.5235987755982989\n:Disp 2.6179938779914944\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0) | Candidate 2 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(sin(x), 1/2)",
+      "Classified as: linear (variables: ['x'])",
+      "Linear equation detected. Isolating the variable."
+    ]
+  },
+  {
+    "id": 6,
+    "equation": "exp(x) = 5",
+    "type": "exp_log",
+    "expected_note": "x = log(5)",
+    "solver_answer": "x = log(5)",
+    "success": true,
+    "method": "linear",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: exp(x) = 5\"\n:\"Method: linear\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 1.6094379124341003\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(exp(x), 5)",
+      "Classified as: linear (variables: ['x'])",
+      "Linear equation detected. Isolating the variable."
+    ]
+  },
+  {
+    "id": 7,
+    "equation": "log(x) = 2",
+    "type": "exp_log",
+    "expected_note": "x = 100 (for log10) or e**2 depending on base",
+    "solver_answer": "x = exp(2)",
+    "success": true,
+    "method": "linear",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: log(x) = 2\"\n:\"Method: linear\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp 7.38905609893065\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(log(x), 2)",
+      "Classified as: linear (variables: ['x'])",
+      "Linear equation detected. Isolating the variable."
+    ]
+  },
+  {
+    "id": 8,
+    "equation": "x**2 + 1 = 0",
+    "type": "quadratic",
+    "expected_note": "x = ±I (complex)",
+    "solver_answer": "x = -I, x = I",
+    "success": true,
+    "method": "quadratic",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: x**2 + 1 = 0\"\n:\"Method: quadratic\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp \"SOL 1\"\n:Disp \"SOL 2\"\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0) | Candidate 2 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(x**2 + 1, 0)",
+      "Classified as: quadratic (variables: ['x'])",
+      "Quadratic equation. Expanding and applying quadratic formula / factoring.",
+      "Standard form: x**2 + 1 = 0"
+    ]
+  },
+  {
+    "id": 9,
+    "equation": "diff(y, x) - y = 0",
+    "type": "calculus",
+    "expected_note": "may require dsolve; treated as algebraic if possible",
+    "solver_answer": "y = 0",
+    "success": true,
+    "method": "linear",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: diff(y, x) - y = 0\"\n:\"Method: linear\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"Y=?\",Y\n:Disp \"EXACT SOL:\"\n:Disp 0.0\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq(-y, 0)",
+      "Classified as: linear (variables: ['y'])",
+      "Linear equation detected. Isolating the variable."
+    ]
+  },
+  {
+    "id": 10,
+    "equation": "(x - 1)*(x + 2) = 0",
+    "type": "quadratic",
+    "expected_note": "x = 1, x = -2",
+    "solver_answer": "x = -2, x = 1",
+    "success": true,
+    "method": "quadratic",
+    "ti_basic": "PROGRAM:EQSOLVE\n:\"Original: (x - 1)*(x + 2) = 0\"\n:\"Method: quadratic\"\n:\"TI-84 Plus CE / TI-BASIC\"\n:\"Limits: no symbolic, single-letter vars,\"\n:\"~100-200 tokens practical, no CAS\"\n:\"Use numeric methods or pre-solved values\"\n\n:Disp \"EQ SOLVER\"\n:Disp \"UNTESTED ON HW\"\n\n:Input \"X=?\",X\n:Disp \"EXACT SOL:\"\n:Disp -2.0\n:Disp 1.0\n:Pause\n:Stop",
+    "check": "Candidate 1 residual(s): 0 (should be ~0) | Candidate 2 residual(s): 0 (should be ~0)",
+    "steps": [
+      "Parsed equation(s): Eq((x - 1)*(x + 2), 0)",
+      "Classified as: quadratic (variables: ['x'])",
+      "Quadratic equation. Expanding and applying quadratic formula / factoring.",
+      "Standard form: x**2 + x - 2 = 0",
+      "Factored: (x - 1)*(x + 2) = 0"
+    ]
+  }
+]

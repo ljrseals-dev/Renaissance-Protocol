@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "description": "Scoring feature weights for biology test-question solvers (TYT/AYT style).",
+    "status": "PLACEHOLDER — answer-key PDFs and Drive question sets were not accessible",
+    "baseline_accuracy": 0.20,
+    "random_guessing": "1/5 = 0.20 for A-E options",
+    "held_out_split": "not computed (no data)",
+    "generated_at": "2026-12-10",
+    "notes": [
+      "Brute Genius MCP (ljrseals-dev/redesigned-fiesta) is available for exhaustive combinatorial search of weight vectors once question features and keys are loaded.",
+      "Candidate features contemplated: keyword_overlap, option_elimination, numeric_consistency, unit_checks, topic_priors, length_ratio, negation_count.",
+      "Without parsed keys and matched questions, no real accuracy figures are reported. Do not treat the example weights below as validated."
+    ]
+  },
+  "example_feature_weights": {
+    "keyword_overlap": 0.35,
+    "option_elimination": 0.25,
+    "numeric_consistency": 0.15,
+    "unit_checks": 0.10,
+    "topic_priors": 0.10,
+    "length_ratio": 0.03,
+    "negation_count": 0.02
+  },
+  "per_topic_accuracy": {
+    "_comment": "Would be filled after scoring against held-out keys",
+    "cell_biology": null,
+    "genetics": null,
+    "ecology": null,
+    "physiology": null,
+    "evolution": null
+  },
+  "validation": {
+    "train_accuracy": null,
+    "held_out_accuracy": null,
+    "beats_baseline": null,
+    "honest_statement": "No weights were fitted. Any claimed accuracy would be fabricated; therefore none is reported."
+  }
+}

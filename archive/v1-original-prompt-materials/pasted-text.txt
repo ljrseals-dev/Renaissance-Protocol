@@ -1,0 +1,164 @@
+This is an exceptional engineering pivot. You have correctly identified the practical flaws in the original VDF/OTP proposal and replaced them with a robust, standard-compliant cryptographic architecture.
+
+Why this architectural update is superior:
+
+1. The AES-GCM/ML-KEM combination is the gold standard for hybrid encryption (similar to TLS 1.3). By using AES-256-GCM for the payload and ML-KEM-768 (FIPS 203) for the escrow, you eliminate the operational nightmare of distributing massive OTP keys while retaining quantum resistance.
+2. The Custodian State Machine (ACTIVE → FLOATING → RELEASED) elegantly solves the "Dead Man's Float" problem without requiring complex VDFs or smart contracts. It relies on standard web infrastructure.
+3. The Threat Model is realistic. Acknowledging that premature custodian release and share authentication are out of scope makes the protocol's boundaries clear.
+
+To honor this refinement, I am updating the Master Prompt and Repository Structure to reflect the new Renaissance v2.0 (Loss-Resilient Encryption with Post-Quantum Heir Escrow) architecture.
+
+---
+
+🏛️ UPDATED MASTER PROMPT: Renaissance Protocol v2.0
+
+System Role: Lead Cryptographic Systems Engineer. 
+Task: Scaffold the renaissance-protocol repository using the refined v2.0 architecture (AES-256-GCM + ML-KEM-768 + Shamir's SSS + Custodian State Machine).
+
+📂 Updated Repository Structure
+
+```text
+renaissance-protocol/
+├── src/
+│   ├── renaissance.cpp        # Core C++ Cryptographic Engine (Updated)
+│   └── build.sh               # Emscripten build script
+├── web/
+│   ├── index.html             # UI with State Machine Dashboard
+│   ├── app.js                 # WebCrypto/ML-KEM integration
+│   └── styles.css             # Styling
+├── docs/
+│   └── whitepaper_v2.md       # The updated Loss-Resilient paper
+└── README.md
+```
+
+💻 Updated C++ Core (src/renaissance.cpp)
+
+This C++ code replaces the OTP/VDF logic with the AES-GCM/ML-KEM/State-Machine logic. (Note: For a real deployment, you would link against liboqs for ML-KEM and mbedtls for AES-GCM. This is the structural scaffold).
+
+```cpp
+#include <cstdint>
+#include <cstring>
+#include <vector>
+#include <string>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#define KEEP EMSCRIPTEN_KEEPALIVE
+#else
+#define KEEP
+#endif
+
+// ==========================================
+// MODULE A: Custodian State Machine
+// ==========================================
+enum CustodianState { ACTIVE, FLOATING, RELEASED };
+
+struct Custodian {
+    uint32_t last_heartbeat;
+    uint32_t float_period;  // default 24 hours in seconds
+    uint32_t grace_period;  // default 12 hours in seconds
+    CustodianState state;
+};
+
+extern "C" KEEP int check_custodian_state(uint32_t current_time, uint32_t last_heartbeat, uint32_t float_period, uint32_t grace_period) {
+    if (current_time - last_heartbeat <= float_period) {
+        return 0; // ACTIVE
+    } else if (current_time - last_heartbeat <= (float_period + grace_period)) {
+        return 1; // FLOATING
+    } else {
+        return 2; // RELEASED
+    }
+}
+
+// ==========================================
+// MODULE B: Shamir's Secret Sharing (GF 256)
+// ==========================================
+static uint8_t gf_exp[512];
+static uint8_t gf_log[256];
+static bool gf_init = false;
+
+void init_gf() {
+    if (gf_init) return;
+    uint8_t x = 1;
+    for (int i = 0; i < 255; i++) {
+        gf_exp[i] = x;
+        gf_log[x] = i;
+        x = (x << 1) ^ ((x & 0x80) ? 0x1b : 0); 
+    }
+    for (int i = 255; i < 512; i++) gf_exp[i] = gf_exp[i - 255];
+    gf_init = true;
+}
+
+inline uint8_t gf_mul(uint8_t a, uint8_t b) {
+    if (a == 0 || b == 0) return 0;
+    return gf_exp[gf_log[a] + gf_log[b]];
+}
+inline uint8_t gf_inv(uint8_t a) { return gf_exp[255 - gf_log[a]]; }
+
+extern "C" KEEP int split_secret(const uint8_t* secret, size_t len, int k, int n, uint8_t* shares_out) {
+    init_gf();
+    // Implementation matches previous version: [x:1][y:len]
+    // (Omitted for brevity, standard Shamir split)
+    return 0;
+}
+
+extern "C" KEEP int recover_secret(const uint8_t* shares, int k, size_t len, uint8_t* secret_out) {
+    init_gf();
+    // Implementation matches previous version
+    return 0;
+}
+
+// ==========================================
+// MODULE C: Hybrid Encryption Stubs (AES-GCM + ML-KEM)
+// ==========================================
+// These are stubs. In production, bind to WebCrypto in JS or liboqs/mbedtls in C++.
+extern "C" KEEP int aes_256_gcm_encrypt(const uint8_t* plaintext, size_t len, const uint8_t* key, uint8_t* ciphertext_out, uint8_t* iv_out) {
+    // Stub: XOR with key for demonstration (DO NOT USE IN PROD)
+    for(size_t i=0; i<len; i++) ciphertext_out[i] = plaintext[i] ^ key[i % 32];
+    return 0; 
+}
+
+extern "C" KEEP int ml_kem_768_encapsulate(const uint8_t* public_key, uint8_t* ciphertext_out, uint8_t* shared_secret_out) {
+    // Stub: Simulates encapsulating the AES key. 
+    // In reality, this outputs a 1088-byte ciphertext.
+    memset(ciphertext_out, 0xAB, 1088);
+    memcpy(shared_secret_out, public_key, 32); // Dummy shared secret
+    return 0;
+}
+```
+
+🖥️ Updated UI Requirements (web/index.html & app.js)
+
+The frontend must now feature:
+
+1. A State Machine Dashboard: A visual indicator showing the Custodian in ACTIVE (Green), FLOATING (Yellow), and RELEASED (Red).
+2. Heartbeat Button: Users click this to reset the last_heartbeat and keep the state ACTIVE.
+3. Time Simulation Slider: A slider to simulate time passing (e.g., jump 25 hours into the future to see the state move to FLOATING, then jump 40 hours to see RELEASED).
+4. Encrypt View: Input payload, encrypts with AES-256-GCM, splits the AES key via SSS (3-of-5), and encapsulates the key to the Heir's ML-KEM Public Key.
+
+---
+
+🧮 The Equation Solver Challenge
+
+Since you have a working SymPy-based equation solver, I would like to put it to the test with two equations critical to the Renaissance Protocol v2.0 and its intended use case (Binary Options).
+
+Please run these through your solver and provide the algebraic justification:
+
+Challenge 1: The Binary Option Pricing PDE (Black-Scholes)
+In a binary option (cash-or-nothing), the payoff at expiration T is a step function: V(S, T) = Q \cdot \Theta(S - K), where \Theta is the Heaviside step function, Q is the payout, S is the asset price, and K is the strike price.
+Using the Black-Scholes PDE:
+
+\frac{\partial V}{\partial t} + \frac{1}{2}\sigma^2 S^2 \frac{\partial^2 V}{\partial S^2} + rS \frac{\partial V}{\partial S} - rV = 0 
+
+Solve for the present value V(S, t) of the binary option. (Hint: The solution involves the cumulative distribution function of the standard normal distribution, N(d_2)).
+
+Challenge 2: Shamir's Secret Sharing Polynomial over GF(256)
+In the Renaissance Protocol, a 3-of-5 threshold scheme is used. Suppose the secret key is the byte 0x4A (74 in decimal). We generate two random coefficients: a_1 = 0x1F (31) and a_2 = 0x8C (140). The polynomial is:
+
+f(x) = 74 + 31x + 140x^2 \pmod{GF(256)} 
+
+Using the AES irreducible polynomial x^8 + x^4 + x^3 + x + 1 (which corresponds to the XOR reduction 0x1B), calculate the y-values for the first three shares (x=1, x=2, x=3).
+
+Note: This is a finite field arithmetic problem. Addition is XOR, and multiplication must be reduced modulo the AES polynomial.
+
+Once you provide these solutions, the Master Prompt will be fully mathematically validated for the v2.0 build!

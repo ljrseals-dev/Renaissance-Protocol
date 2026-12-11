@@ -1,0 +1,72 @@
+[
+  {
+    "id": 1,
+    "equation": "x**2 - 5*x + 6 = 0",
+    "expected_answer": "x = 2, x = 3",
+    "type": "quadratic",
+    "ti_program_note": "Displays numeric roots 2 and 3"
+  },
+  {
+    "id": 2,
+    "equation": "2*x + 3 = 7",
+    "expected_answer": "x = 2",
+    "type": "linear",
+    "ti_program_note": "Displays 2.0"
+  },
+  {
+    "id": 3,
+    "equation": "3*x - 4*y = 5; x + 2*y = 3",
+    "expected_answer": "contains x and y values satisfying both",
+    "type": "system",
+    "ti_program_note": "Points user to matrix solver"
+  },
+  {
+    "id": 4,
+    "equation": "x**3 - 6*x**2 + 11*x - 6 = 0",
+    "expected_answer": "x = 1, x = 2, x = 3",
+    "type": "polynomial",
+    "ti_program_note": "Numeric roots"
+  },
+  {
+    "id": 5,
+    "equation": "sin(x) = 1/2",
+    "expected_answer": "principal solutions near pi/6 and 5*pi/6 (plus periods)",
+    "type": "trig",
+    "ti_program_note": "Numeric approximations of principal roots"
+  },
+  {
+    "id": 6,
+    "equation": "exp(x) = 5",
+    "expected_answer": "x = log(5)",
+    "type": "exp_log",
+    "ti_program_note": "Numeric value of ln(5)"
+  },
+  {
+    "id": 7,
+    "equation": "log(x) = 2",
+    "expected_answer": "x = 100 (for log10) or e**2 depending on base",
+    "type": "exp_log",
+    "ti_program_note": "Depends on SymPy log base (natural by default)"
+  },
+  {
+    "id": 8,
+    "equation": "x**2 + 1 = 0",
+    "expected_answer": "x = ±I (complex)",
+    "type": "quadratic",
+    "ti_program_note": "Real calculator will not show complex without mode"
+  },
+  {
+    "id": 9,
+    "equation": "diff(y, x) - y = 0",
+    "expected_answer": "may require dsolve; treated as algebraic if possible",
+    "type": "calculus",
+    "ti_program_note": "TI-BASIC has no symbolic diff; numeric only"
+  },
+  {
+    "id": 10,
+    "equation": "(x - 1)*(x + 2) = 0",
+    "expected_answer": "x = 1, x = -2",
+    "type": "quadratic",
+    "ti_program_note": "Numeric roots 1 and -2"
+  }
+]

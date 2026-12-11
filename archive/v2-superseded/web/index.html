@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renaissance Protocol v2.0</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Renaissance Protocol v2.0</h1>
+  <p class="muted">AES-256-GCM + Shamir 3-of-5 + ML-KEM-768 heir escrow · Custodian State Machine · Demo only</p>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="encrypt">1. Encrypt &amp; Split</div>
+    <div class="tab" data-tab="recover">2. Recover</div>
+    <div class="tab" data-tab="float">3. Dead Man’s Float</div>
+  </div>
+
+  <!-- ENCRYPT -->
+  <div id="encrypt" class="panel">
+    <h2>Encrypt &amp; Split</h2>
+    <label>Payload</label>
+    <input id="payload" value="CALL_BTC_USD_STRIKE_65000_EXPIRY_60S">
+    <button id="btnHeir">New Heir Keys</button>
+    <button id="btnSeal">Seal &amp; 5 Shares</button>
+    <pre id="heirOut">—</pre>
+    <p>Package:</p>
+    <pre id="pkgOut">—</pre>
+    <p>Shares (any 3 recover):</p>
+    <pre id="sharesOut">—</pre>
+  </div>
+
+  <!-- RECOVER -->
+  <div id="recover" class="panel" style="display:none">
+    <h2>Recover (Locked-Out Mode)</h2>
+    <label>Paste any 3 shares, one per line</label>
+    <textarea id="sharesIn" rows="5" placeholder="Share hex…"></textarea>
+    <button id="btnRecover">Recover Payload</button>
+    <pre id="recoverOut">—</pre>
+  </div>
+
+  <!-- FLOAT / STATE MACHINE -->
+  <div id="float" class="panel" style="display:none">
+    <h2>Dead Man’s Float — Custodian State Machine</h2>
+    <p>Heartbeat every 24 h, then 12 h grace, then RELEASED (heir blob may be handed over).</p>
+
+    <div class="state-dashboard">
+      <span>Current state:</span>
+      <span id="statePill" class="state-pill ACTIVE">ACTIVE</span>
+    </div>
+
+    <div class="slider-row">
+      <label>Skip ahead (hours)</label>
+      <input id="skip" type="range" min="0" max="48" value="0" step="1">
+      <span id="skipVal">0 h</span>
+    </div>
+
+    <button id="btnBeat">Heartbeat (reset clock)</button>
+    <button id="btnFloat">Attempt Heir Release</button>
+    <pre id="floatOut">—</pre>
+    <p class="legend">Real enforcement needs a custodian that withholds the heirBlob until RELEASED. This page only simulates the clock.</p>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

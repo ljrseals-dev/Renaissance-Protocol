@@ -1,0 +1,107 @@
+:root {
+  --bg: #0a0a0a;
+  --panel: #111;
+  --text: #00ffcc;
+  --muted: #7aa;
+  --border: #00ffcc;
+  --active: #00c853;
+  --floating: #ffd600;
+  --released: #ff1744;
+  --btn: #00ffcc;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Courier New', monospace;
+  background: var(--bg);
+  color: var(--text);
+  max-width: 860px;
+  margin: 2rem auto;
+  padding: 1rem;
+  line-height: 1.45;
+}
+
+h1 { font-size: 1.6rem; margin-bottom: 0.3rem; }
+h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; margin-bottom: 1rem; font-size: 1.15rem; }
+small, .muted { color: var(--muted); }
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.4rem;
+  margin-bottom: 1.2rem;
+  background: var(--panel);
+}
+
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab {
+  padding: 9px 14px;
+  cursor: pointer;
+  background: #111;
+  border: 1px solid #333;
+  border-radius: 4px;
+  user-select: none;
+}
+.tab.active { background: var(--btn); color: #000; font-weight: bold; }
+
+input, textarea {
+  width: 100%;
+  background: #0d0d0d;
+  border: 1px solid #333;
+  color: var(--text);
+  padding: 0.55rem;
+  margin: 0.4rem 0 0.9rem;
+  font-family: monospace;
+  border-radius: 4px;
+}
+
+button {
+  background: var(--btn);
+  color: #000;
+  border: none;
+  padding: 0.55rem 1.1rem;
+  cursor: pointer;
+  font-weight: bold;
+  text-transform: uppercase;
+  margin-right: 0.5rem;
+  margin-top: 0.3rem;
+  border-radius: 4px;
+}
+button:hover { background: #fff; }
+
+pre {
+  background: #000;
+  padding: 1rem;
+  border: 1px dashed #333;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  margin-top: 0.6rem;
+}
+
+/* State machine dashboard */
+.state-dashboard {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 1rem 0;
+  flex-wrap: wrap;
+}
+.state-pill {
+  padding: 0.6rem 1.2rem;
+  border-radius: 999px;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  border: 2px solid transparent;
+}
+.state-pill.ACTIVE   { background: #003d1a; color: var(--active);   border-color: var(--active); }
+.state-pill.FLOATING { background: #3d3200; color: var(--floating); border-color: var(--floating); }
+.state-pill.RELEASED { background: #3d0010; color: var(--released); border-color: var(--released); }
+
+.slider-row { display: flex; align-items: center; gap: 12px; margin: 0.8rem 0; }
+.slider-row input[type=range] { flex: 1; }
+
+.legend { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }

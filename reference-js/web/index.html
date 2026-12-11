@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Renaissance Protocol v3</title>
+<link rel="stylesheet" href="styles.css"></head><body>
+<h1>Renaissance Protocol v3</h1>
+<p><small>AES-256-GCM + Shamir 3-of-5 + ML-KEM-768 heir escrow. All local, nothing leaves the page. Demo only.</small></p>
+<div class="tabs">
+<div class="tab active" onclick="showTab('encrypt',this)">1. Encrypt &amp; Split</div>
+<div class="tab" onclick="showTab('recover',this)">2. Recover</div>
+<div class="tab" onclick="showTab('float',this)">3. Dead Man's Float</div></div>
+<div id="encrypt" class="panel"><h2>Encrypt &amp; Split</h2>
+<label>Payload</label><input id="payload" value="CALL_BTC_USD_STRIKE_65000_EXPIRY_60S">
+<button id="btnHeir">New heir keys</button><button id="btnSeal">Seal &amp; 5 shares</button>
+<pre id="heirOut">--</pre><p>Package:</p><pre id="pkgOut">--</pre><p>Shares:</p><pre id="sharesOut">--</pre></div>
+<div id="recover" class="panel" style="display:none"><h2>Recover (locked out)</h2>
+<label>Paste any 3 shares, one per line</label><textarea id="sharesIn" rows="4"></textarea>
+<button id="btnRecover">Recover</button><pre id="recoverOut">--</pre></div>
+<div id="float" class="panel" style="display:none"><h2>Dead Man's Float</h2>
+<p>Heartbeat every 24 h, then a 12 h grace window, then the heir blob is released. Simulated clock: skip ahead to test.</p>
+<label>Skip ahead (hours)</label><input id="skip" type="number" value="0">
+<button id="btnBeat">Heartbeat</button><button id="btnFloat">Attempt heir release</button><pre id="floatOut">--</pre>
+<p><small>Real enforcement needs a custodian (contract, escrow, or trusted service) that withholds the heir blob until release. This page only simulates it.</small></p></div>
+<script type="module" src="dist/app.js"></script></body></html>

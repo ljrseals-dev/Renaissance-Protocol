@@ -1,0 +1,10 @@
+{
+  "name": "renaissance-protocol",
+  "version": "1.0.0",
+  "description": "Hybrid Cryptographic Framework by Lewis James Seals Jr. and Laila Star Seals",
+  "scripts": {
+    "build": "./src/build.sh",
+    "test": "g++ -std=c++17 -O2 -fsanitize=address,undefined -Isrc src/renaissance.cpp test/test.cpp -o /tmp/rp_test && /tmp/rp_test",
+    "start": "npx http-server web -p 8080"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "renaissance-protocol",
+  "version": "3.0.0",
+  "description": "AES-GCM + Shamir 3-of-5 + ML-KEM heir escrow + Dead Man's Float. By Lewis James Seals Jr. and Laila Star Seals",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "test": "node test/core.test.mjs",
+    "start": "npm run build && npx http-server web -p 8080"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.8.0",
+    "shamir-secret-sharing": "^0.0.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

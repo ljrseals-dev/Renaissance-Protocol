@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Equation Solver + TI-84</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Reasoning Chat</h1>
+    <p class="tagline">Math · theorems · physics · theory · philosophy · TI-84 programs</p>
+  </header>
+  <main>
+    <div id="chat"></div>
+    <div id="preview" class="hidden"></div>
+    <div class="composer">
+      <textarea id="msg" rows="2" placeholder="Ask anything, or type an equation like x^2-5x+6=0"></textarea>
+      <div class="actions">
+        <button id="send" class="primary">Send</button>
+        <label class="file-btn">Photo<input type="file" id="file" accept="image/*" capture="environment" hidden /></label>
+        <button id="new" type="button">New</button>
+      </div>
+    </div>
+  </main>
+  <footer><p>Equations are verified with SymPy. Other answers come from an AI and can be wrong: check important results.</p></footer>
+  <script src="app.js"></script>
+</body>
+</html>

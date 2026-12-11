@@ -1,0 +1,4 @@
+{
+  "outputDirectory": "public",
+  "functions": { "api/solve.py": { "maxDuration": 30 }, "api/chat.js": { "maxDuration": 60 } }
+}
