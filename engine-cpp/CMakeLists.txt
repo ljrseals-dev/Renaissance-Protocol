@@ -18,3 +18,15 @@ if(BUILD_TESTING)
     target_compile_features(renaissance_engine_tests PRIVATE cxx_std_17)
     add_test(NAME renaissance_engine_tests COMMAND renaissance_engine_tests)
 endif()
+
+# A separate test-only build exposes Shamir primitive hooks to the interoperability
+# harness. These hooks are not compiled into renaissance_engine.
+add_executable(renaissance_shamir_interop_tests
+    tests/test_shamir_interop.cpp
+    src/engine.cpp
+)
+target_include_directories(renaissance_shamir_interop_tests PRIVATE include)
+target_compile_features(renaissance_shamir_interop_tests PRIVATE cxx_std_17)
+target_compile_definitions(renaissance_shamir_interop_tests PRIVATE RENAISSANCE_INTEROP_TESTING)
+target_link_libraries(renaissance_shamir_interop_tests PRIVATE OpenSSL::Crypto)
+target_compile_options(renaissance_shamir_interop_tests PRIVATE -Wall -Wextra -Wpedantic)
