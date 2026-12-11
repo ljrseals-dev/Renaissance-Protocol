@@ -47,4 +47,9 @@ std::string open_with_shares(const Package& package,
                              const std::vector<std::string>& signed_shares,
                              const std::string& trusted_owner_public_key_hex);
 
+// Versioned binary envelope for a package and its signed shares.
+// The envelope is transport/storage framing, not encryption at rest.
+std::string serialize_package(const SealedPackage& sealed);
+SealedPackage deserialize_package(const std::string& encoded);
+
 } // namespace renaissance
