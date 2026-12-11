@@ -13,7 +13,7 @@ import {
 const shamirGoldenShares = [
   Uint8Array.of(0x66, 0x01),
   Uint8Array.of(0xb8, 0x02),
-  Uint8Array.of(0xe3, 0x03),
+  Uint8Array.of(0x9c, 0x03),
   Uint8Array.of(0x53, 0x04)
 ];
 for (const subset of [

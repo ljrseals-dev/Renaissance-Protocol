@@ -5,8 +5,8 @@
 **Document status:** RC1 engineering paper — implementation-aligned, not a security certification  
 **JavaScript reference:** `reference-js/`  
 **Native C++ runtime:** `engine-cpp/`  
-**Current review branch:** `rc1.3-cross-language-shamir-fixtures`  
-**Current review:** PR #5 is open and draft; the native C++ workflow passed, while the new JavaScript golden-vector test failed and is being corrected.
+**Current review branch:** `rc1.5-correct-shamir-fixture`  
+**Current review:** RC1.3's JavaScript fixture failed because the x=3 polynomial evaluation was incorrect. RC1.5 corrects that single vector byte; exact-head JavaScript, native C++, and legacy WASM CI all passed (runs 48692255047, 48692255165, and 48692255093). Native↔JavaScript runtime exchange remains unproven.
 
 ---
 
@@ -146,7 +146,7 @@ npm install
 npm test
 ```
 
-GitHub Actions on RC1.3 head `295077b71ce101983dbdde24e645bf86bfbd76e6` reported native C++ workflow run #14 (`48688926193`) **success**. JavaScript workflow run #1 (`48688926023`) **failed** at the new golden-vector assertion: actual recovered byte `0x3d`, expected `0x42`. Dependency installation succeeded and npm reported zero vulnerabilities for that install, but the JavaScript test suite did not pass. The repository still needs a committed dependency lockfile and a corrected, independently checked fixture.
+RC1.3 JavaScript workflow run #1 (`48688926023`) failed because the fixture's x=3 share was wrong: it used `0xe3`, but evaluating `f(x) = 0x42 + 0x13*x + 0x37*x^2` in GF(256) with reduction polynomial `0x11b` gives `f(3) = 0x9c`. RC1.5 updates the fixture to `[0x9c, 0x03]` and continues to exercise all four 3-of-4 subsets through the actual `shamir-secret-sharing` `combine()` implementation. Exact-head JavaScript CI run #14 (`48692255047`) passed; native C++ run #24 (`48692255165`) and WASM hardening run #13 (`48692255093`) also passed. Native C++ tests and JavaScript fixture tests have not yet demonstrated end-to-end runtime exchange; a deterministic decoder vector alone is not a complete interoperability proof.
 
 A passing test suite is regression evidence only. It does not prove cryptographic security, implementation parity, correct key custody, or production suitability.
 
@@ -154,12 +154,12 @@ A passing test suite is regression evidence only. It does not prove cryptographi
 
 1. Add native ML-KEM-768 using a maintained, reviewed implementation and test against published vectors.
 2. Define and test a stable package serialization format with strict size limits and versioning.
-3. Correct and independently verify the Shamir golden vector; then produce cross-language fixtures for package manifests, signatures, shares, and complete recovery.
+3. Run the corrected Shamir golden vector on the exact RC1.5 head; then produce cross-language fixtures for package manifests, signatures, shares, and complete recovery.
 4. Add authenticated owner-key enrollment, rotation, revocation, backup, and compromise recovery.
 5. Define authenticated custodian enrollment, quorum policy, audit logging, and release governance.
 6. Build the heartbeat service with authenticated heartbeats, trusted time, grace-period policy, and dispute handling.
 7. Pin and audit dependencies; generate and review lockfiles and software provenance.
-8. Restore a passing JavaScript suite, run native and JavaScript tests on the exact reviewed commit, fuzz malformed inputs, and add interoperability and failure-injection tests.
+8. Obtain passing JavaScript and native CI on the exact reviewed commit, fuzz malformed inputs, and add native↔JavaScript interoperability and failure-injection tests.
 9. Conduct independent cryptographic and application-security reviews.
 10. Complete deployment threat modeling, backup/restore exercises, and incident response procedures.
 
