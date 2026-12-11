@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
+import { combine } from 'shamir-secret-sharing';
 import {
   generateOwnerKeys, generateHeirKeys, seal, openWithShares, openAsHeir, floatStatus,
   verifyShares, TamperError
 } from '../src/core.mjs';
+
+
+// Cross-language Shamir golden vector.
+// GF(256) polynomial: x^8 + x^4 + x^3 + x + 1 (0x11b reduction).
+// Secret byte 0x42; polynomial f(x) = 0x42 + 0x13*x + 0x37*x^2.
+// Wire format is [y-bytes | x], so each one-byte share is [y, x].
+const shamirGoldenShares = [
+  Uint8Array.of(0x66, 0x01),
+  Uint8Array.of(0xb8, 0x02),
+  Uint8Array.of(0xe3, 0x03),
+  Uint8Array.of(0x53, 0x04)
+];
+for (const subset of [
+  [0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]
+]) {
+  const recovered = await combine(subset.map((i) => shamirGoldenShares[i]));
+  assert.equal(Buffer.from(recovered).toString('hex'), '42');
+}
 
 const owner = generateOwnerKeys();
 const heir = generateHeirKeys();
