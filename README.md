@@ -25,7 +25,7 @@ The intent is not to make a compromised computer safe. It is to make stored pack
 | Path | Scope | Current status |
 |---|---|---|
 | `reference-js/` | AES-256-GCM, Shamir recovery, ML-KEM-768 heir escrow, Ed25519 owner-authenticated manifests, Dead Man's Float status calculation | Reference implementation; corrected deterministic Shamir fixture passed JavaScript CI on RC1.5 head |
-| `engine-cpp/` | Native C++17 AES-256-GCM, Ed25519 owner signatures, CSPRNG-backed Shamir split/recovery, bounded package serialization | Native C++ runtime; RC1.6 adds a bidirectional Shamir exchange harness, pending exact-head CI |
+| `engine-cpp/` | Native C++17 AES-256-GCM, Ed25519 owner signatures, CSPRNG-backed Shamir split/recovery, bounded package serialization | Native C++ runtime; RC1.6 bidirectional Shamir exchange passed GitHub Actions on PR #9 head `fe814c3` |
 | `src/`, `web/`, `test/` | Earlier C++/WebAssembly research engine, including SHA-256, OTP, Shamir and simulated Float concepts | Legacy browser/WASM path; not cryptographically equivalent to the v3 reference |
 | `docs/whitepaper.md` | Architecture, trust model, limitations and verification requirements | Engineering paper; not a security certification |
 | `archive/` | Superseded scaffolds and original project materials | Preserved for provenance; not the active v3 runtime |
@@ -195,7 +195,7 @@ This implementation CI snapshot is tied to PR #5 head `9e378420ed3c5e154ab0c6ec7
 
 RC1.3's first JavaScript golden-vector run failed because the x=3 fixture value was incorrect; RC1.5 corrected it. RC1.6 adds a separate end-to-end Shamir interchange workflow: the native C++ runtime creates randomized shares that JavaScript reconstructs across all ten 3-of-5 subsets, then JavaScript creates randomized shares that the native C++ test harness reconstructs across all ten subsets. The harness uses the same GF(256) split/combine implementation paths as the runtimes. Its helper symbols are compiled only into a dedicated test executable, not the normal `renaissance_engine` library.
 
-The RC1.6 workflow is the required evidence for bidirectional Shamir primitive compatibility. It does not prove signed-share, package-manifest, AES-GCM, ML-KEM, or complete-package interoperability. CI status for the exact RC1.6 head must be checked before this milestone is called verified. Local npm/CMake commands in the authoring environment were **NOT RUN**.
+The RC1.6 workflow is the required evidence for bidirectional Shamir primitive compatibility. It does not prove signed-share, package-manifest, AES-GCM, ML-KEM, or complete-package interoperability. GitHub Actions passed on PR #9 head `fe814c3b693ca704a9ba2f0740b987bba3e73ffd`: interoperability run `48693169445` (#9), JavaScript run `48693169454` (#20), native C++ run `48693169463` (#29), and WASM hardening run `48693169576` (#18). The interoperability job log records successful recovery in both directions across all ten 3-of-5 subsets. The PR merge ref checked out by Actions was `8d9176e5033f11777a61cfddfe7b3087cff1aad1`. Local npm/CMake commands in the authoring environment were **NOT RUN**. Local npm/CMake commands in the authoring environment were **NOT RUN**.
 
 ## Required work before production consideration
 
@@ -213,7 +213,7 @@ The RC1.6 workflow is the required evidence for bidirectional Shamir primitive c
 ## Deliberate limitations
 
 - Native ML-KEM-768 heir escrow is not implemented.
-- Bidirectional Shamir primitive interoperability has a dedicated RC1.6 workflow; do not treat this as proof of signed-share or complete-package interoperability until the exact-head CI passes and those additional fixtures exist.
+- Bidirectional Shamir primitive interoperability has a dedicated RC1.6 workflow; do not treat this as proof of signed-share or complete-package interoperability until those additional fixtures exist.
 - The legacy WASM engine is not a drop-in replacement for the v3 package flow.
 - Owner-key enrollment, secure storage, rotation, revocation, backup, and custodian policy are not complete.
 - Shamir finite-field operations have not received a constant-time review or independent cryptographic audit.
