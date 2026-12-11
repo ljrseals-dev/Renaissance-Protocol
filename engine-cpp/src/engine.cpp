@@ -383,7 +383,6 @@ std::string open_with_shares(const Package& pkg, const std::vector<std::string>&
         shares.push_back(from_hex(verification.valid_shares[i]));
     auto key = combine_shares(shares, pkg.threshold);
     WipeOnExit wipe_key{key};
-    for (auto& share : shares) { (void)share; }
     try {
         const auto iv = from_hex(pkg.iv_hex);
         const auto ciphertext = from_hex(pkg.ciphertext_hex);
