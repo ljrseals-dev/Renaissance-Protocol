@@ -29,6 +29,10 @@ int main() {
     const auto sealed = renaissance::seal(message, owner.secret_key_hex, 3, 5);
     assert(sealed.package.version == 3);
     assert(sealed.signed_shares.size() == 5);
+    // SSS reference encoding stores the x-coordinate as the final byte.
+    const auto first_share_hex = sealed.signed_shares.front().substr(0, sealed.signed_shares.front().find(':'));
+    assert(first_share_hex.size() == 66);
+    assert(first_share_hex.substr(64, 2) != "00");
     assert(sealed.package.owner_public_key_hex == owner.public_key_hex);
 
     const auto verified = renaissance::verify_shares(
