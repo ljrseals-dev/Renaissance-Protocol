@@ -28,7 +28,7 @@ constexpr std::uint8_t kAesReduction = 0x1b;
 constexpr char kHex[] = "0123456789abcdef";
 constexpr std::size_t kMaxEnvelopeBytes = 64U * 1024U * 1024U;
 constexpr std::size_t kMaxCiphertextHex = 60U * 1024U * 1024U;
-constexpr char kEnvelopeMagic[] = {'R','N','P','A','C','K','3','\\0'};
+constexpr char kEnvelopeMagic[] = {'R','N','P','A','C','K','3','\0'};
 
 struct WipeOnExit {
     Bytes& bytes;
