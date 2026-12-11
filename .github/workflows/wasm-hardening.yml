@@ -1,0 +1,18 @@
+name: WASM hardening
+on:
+  push:
+    branches: [rc1.4-wasm-hardening]
+  pull_request:
+    branches: [rc1.0-authenticated-recovery]
+permissions:
+  contents: read
+jobs:
+  wasm-hardening:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Native sanitizer tests
+        run: npm test
+      - name: Build WebAssembly module
+        run: npm run build

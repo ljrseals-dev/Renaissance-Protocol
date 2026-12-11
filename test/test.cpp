@@ -11,8 +11,8 @@ float fast_inv_sqrt(float); void sha256(const uint8_t*, size_t, uint8_t*);
 void otp_xor(const uint8_t*, const uint8_t*, size_t, uint8_t*);
 int split_secret(const uint8_t*, size_t, int, int, const uint8_t*, uint8_t*);
 int recover_secret(const uint8_t*, int, size_t, uint8_t*);
-int execute_dead_mans_float(int, int, uint32_t, const uint8_t*, uint8_t*);
-int threat_model_report(char*, size_t); }
+int execute_dead_mans_float(uint32_t, uint32_t, uint32_t, uint32_t);
+int threat_model_report(char*, size_t); uint8_t* rp_alloc(size_t); void rp_reset(); }
 static std::string hex(const uint8_t* p, size_t n){ std::string s; char b[3]; for(size_t i=0;i<n;i++){snprintf(b,3,"%02x",p[i]); s+=b;} return s; }
 static std::string H(const std::string& m){ uint8_t o[32]; sha256((const uint8_t*)m.data(), m.size(), o); return hex(o,32); }
 int main(){
@@ -45,9 +45,20 @@ int main(){
   { // duplicate x rejected
     uint8_t pick[3*(1+L)], out[L]; for(int i=0;i<3;i++) memcpy(pick+i*(1+L),sh,1+L);
     assert(recover_secret(pick,3,L,out)==-1); }
-  // Float states
-  uint8_t seed[32]={0}, dg[32];
-  assert(execute_dead_mans_float(0,1,1000,seed,dg)==0);
-  assert(execute_dead_mans_float(5,1,1000,seed,dg)==2);
+  // Float state boundaries: 24h grace + 12h simulated delay; no VDF/release.
+  assert(execute_dead_mans_float(0,0,86400,43200)==0);
+  assert(execute_dead_mans_float(86400,0,86400,43200)==0);
+  assert(execute_dead_mans_float(86401,0,86400,43200)==1);
+  assert(execute_dead_mans_float(129600,0,86400,43200)==1);
+  assert(execute_dead_mans_float(129601,0,86400,43200)==2);
+  assert(execute_dead_mans_float(0,1,86400,43200)==0);
+  assert(split_secret(nullptr,L,3,5,co,sh)==-1);
+  assert(split_secret(sec,L,3,5,nullptr,sh)==-1);
+  assert(recover_secret(nullptr,3,L,sec)==-1);
+  assert(recover_secret(sh,3,4001,sec)==-1);
+  // Arena reset wipes bytes before making the storage reusable.
+  uint8_t* arena_probe = rp_alloc(16); assert(arena_probe != nullptr);
+  memset(arena_probe, 0xA5, 16); rp_reset();
+  for (int i=0;i<16;i++) assert(arena_probe[i] == 0);
   char rep[2048]; assert(threat_model_report(rep,sizeof rep)>100);
   puts("all C++ tests passed"); puts(rep); }
