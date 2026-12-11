@@ -293,6 +293,7 @@ struct ParsedShare {
 };
 
 ParsedShare parse_share(const std::string& entry) {
+    if (entry.size() != 195) throw std::invalid_argument("signed share must be exactly 195 hex characters");
     const auto colon = entry.find(':');
     if (colon == std::string::npos || entry.find(':', colon + 1) != std::string::npos)
         throw std::invalid_argument("malformed signed share");
@@ -300,8 +301,8 @@ ParsedShare parse_share(const std::string& entry) {
     parsed.share_hex = entry.substr(0, colon);
     parsed.bytes = from_hex(parsed.share_hex);
     parsed.signature = from_hex(entry.substr(colon + 1));
-    if (parsed.bytes.size() < 2 || parsed.signature.size() != 64)
-        throw std::invalid_argument("invalid share or signature length");
+    if (parsed.bytes.size() != 33 || parsed.signature.size() != 64)
+        throw std::invalid_argument("share must contain 32 data bytes and a 64-byte signature");
     parsed.share_hex = to_hex(parsed.bytes);
     return parsed;
 }
@@ -405,6 +406,10 @@ SealedPackage seal(const std::string& plaintext, const std::string& owner_secret
 Verification verify_shares(const Package& pkg, const std::vector<std::string>& signed_shares,
                            const std::string& trusted_owner_public_key_hex) {
     Verification result;
+    if (signed_shares.size() > 255) {
+        result.errors.push_back("share count exceeds 255");
+        return result;
+    }
     try {
         validate_package(pkg, trusted_owner_public_key_hex);
         const auto trusted = from_hex(trusted_owner_public_key_hex);
@@ -493,7 +498,7 @@ SealedPackage deserialize_package(const std::string& encoded) {
         throw std::invalid_argument("invalid serialized share count");
     sealed.signed_shares.reserve(share_count);
     for (std::uint32_t i = 0; i < share_count; ++i)
-        sealed.signed_shares.push_back(read_field(encoded, offset, 8192));
+        sealed.signed_shares.push_back(read_field(encoded, offset, 195));
     if (offset != encoded.size()) throw std::invalid_argument("trailing bytes in package envelope");
     validate_serializable(sealed);
     return sealed;
