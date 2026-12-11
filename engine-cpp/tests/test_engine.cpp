@@ -3,6 +3,9 @@
 #include "renaissance/engine.hpp"
 
 #include <array>
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include <cassert>
 #include <iostream>
 #include <stdexcept>
@@ -21,7 +24,7 @@ bool throws(Fn&& fn) {
 int main() {
     const auto owner = renaissance::generate_owner_keys();
     const auto unrelated = renaissance::generate_owner_keys();
-    const std::string message = "Renaissance native runtime round-trip"; UTF-8: â";
+    const std::string message = "Renaissance native runtime round-trip";
 
     const auto sealed = renaissance::seal(message, owner.secret_key_hex, 3, 5);
     assert(sealed.package.version == 3);
