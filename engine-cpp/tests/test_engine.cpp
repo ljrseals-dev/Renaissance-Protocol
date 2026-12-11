@@ -112,6 +112,10 @@ int main() {
         sealed.package, {altered_share}, owner.public_key_hex);
     assert(bad_share.valid_shares.empty());
     assert(!bad_share.errors.empty());
+    const auto short_share = renaissance::verify_shares(
+        sealed.package, {sealed.signed_shares[0].substr(0, 20)}, owner.public_key_hex);
+    assert(short_share.valid_shares.empty());
+    assert(!short_share.errors.empty());
 
     const auto duplicate = renaissance::verify_shares(
         sealed.package, {sealed.signed_shares[0], sealed.signed_shares[0]}, owner.public_key_hex);
