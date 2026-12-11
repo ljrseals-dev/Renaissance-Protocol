@@ -44,6 +44,15 @@ const manifestMessage = (pkg) => enc.encode([
   pkg.v, pkg.packageId, pkg.threshold, pkg.iv, pkg.ct, pkg.ownerPublicKey
 ].join('|'));
 
+const heirMessage = (pkg, heirBlob) => enc.encode([
+  'renaissance-v3-owner-heir-escrow',
+  pkg.packageId,
+  pkg.ownerPublicKey,
+  heirBlob.kem,
+  heirBlob.iv,
+  heirBlob.ct
+].join('|'));
+
 const shareMessage = (pkg, shareHex) => enc.encode([
   'renaissance-v3-owner-share',
   toHex(manifestMessage(pkg)),
@@ -109,6 +118,7 @@ export async function seal(text, heirPublicKeyHex, {
       ownerSignature: ''
     };
     pkg.ownerSignature = toHex(ed25519.sign(manifestMessage(pkg), ownerSecretKey));
+    if (heirBlob) heirBlob.ownerSignature = toHex(ed25519.sign(heirMessage(pkg, heirBlob), ownerSecretKey));
     const signedShares = parts.map((part) => {
       const shareHex = toHex(part);
       return `${shareHex}:${toHex(ed25519.sign(shareMessage(pkg, shareHex), ownerSecretKey))}`;
@@ -171,7 +181,11 @@ export async function openWithShares(pkg, signedShares, trustedOwnerPublicKeyHex
 /** Open heir escrow only after verifying the independently pinned owner identity. */
 export async function openAsHeir(pkg, heirBlob, heirSecretKeyHex, trustedOwnerPublicKeyHex) {
   validatePackage(pkg, trustedOwnerPublicKeyHex);
-  if (!heirBlob || typeof heirBlob.kem !== 'string') throw new Error('invalid heir escrow');
+  if (!heirBlob || typeof heirBlob.kem !== 'string' || typeof heirBlob.ownerSignature !== 'string' ||
+      fromHex(heirBlob.ownerSignature).length !== 64 ||
+      !ed25519.verify(fromHex(heirBlob.ownerSignature), heirMessage(pkg, heirBlob), ownerKeyBytes(trustedOwnerPublicKeyHex))) {
+    throw new Error('invalid owner-authenticated heir escrow');
+  }
   const sharedSecret = ml_kem768.decapsulate(fromHex(heirBlob.kem), fromHex(heirSecretKeyHex));
   let key;
   try {
