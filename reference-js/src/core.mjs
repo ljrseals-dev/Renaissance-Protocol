@@ -1,5 +1,5 @@
-// Renaissance Protocol v3 core: audited primitives only.
-// AES-256-GCM (WebCrypto) + Shamir (shamir-secret-sharing) + ML-KEM-768 (@noble/post-quantum).
+// Renaissance Protocol v3 core: owner-authenticated package manifests.
+// AES-256-GCM + Shamir + ML-KEM-768 + Ed25519 owner signatures.
 import { split, combine } from 'shamir-secret-sharing';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -27,72 +27,102 @@ async function aesOpen(rawKey, box, aad) {
   return new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: fromHex(box.iv), additionalData: aad }, await aesKey(rawKey, ['decrypt']), fromHex(box.ct)));
 }
 
+/** Generate this once; keep secretKey offline and distribute publicKey through a trusted channel. */
+export function generateOwnerKeys() {
+  const secretKey = ed25519.utils.randomSecretKey();
+  return { publicKey: toHex(ed25519.getPublicKey(secretKey)), secretKey: toHex(secretKey) };
+}
+
 /** Heir generates this once and keeps secretKey offline. */
 export function generateHeirKeys() {
   const { publicKey, secretKey } = ml_kem768.keygen();
   return { publicKey: toHex(publicKey), secretKey: toHex(secretKey) };
 }
 
-/** Encrypt payload, split its key, and optionally escrow a copy to the heir using ML-KEM. */
-export async function seal(text, heirPublicKeyHex, { threshold = 3, shares = 5 } = {}) {
+const manifestMessage = (pkg) => enc.encode([
+  'renaissance-v3-owner-manifest',
+  pkg.v, pkg.packageId, pkg.threshold, pkg.iv, pkg.ct, pkg.ownerPublicKey
+].join('|'));
+
+const shareMessage = (pkg, shareHex) => enc.encode([
+  'renaissance-v3-owner-share',
+  toHex(manifestMessage(pkg)),
+  pkg.ownerSignature,
+  shareHex
+].join('|'));
+
+function ownerKeyBytes(trustedOwnerPublicKeyHex) {
+  const key = fromHex(trustedOwnerPublicKeyHex);
+  if (key.length !== 32) throw new Error('trusted owner public key must be 32 bytes');
+  return key;
+}
+
+function validatePackage(pkg, trustedOwnerPublicKeyHex) {
+  if (!pkg || pkg.v !== 3 || typeof pkg.packageId !== 'string' ||
+      !/^[0-9a-f]{32}$/i.test(pkg.packageId) ||
+      !Number.isInteger(pkg.threshold) || pkg.threshold < 2 || pkg.threshold > 255 ||
+      typeof pkg.ownerPublicKey !== 'string' ||
+      fromHex(pkg.ownerPublicKey).length !== 32 ||
+      fromHex(pkg.iv).length !== 12 || fromHex(pkg.ct).length < 16 ||
+      typeof pkg.ownerSignature !== 'string' || fromHex(pkg.ownerSignature).length !== 64) {
+    throw new Error('invalid package metadata');
+  }
+  const trusted = ownerKeyBytes(trustedOwnerPublicKeyHex);
+  const embedded = fromHex(pkg.ownerPublicKey);
+  if (toHex(trusted) !== toHex(embedded)) throw new Error('untrusted package owner');
+  if (!ed25519.verify(fromHex(pkg.ownerSignature), manifestMessage(pkg), trusted)) {
+    throw new Error('invalid owner manifest signature');
+  }
+}
+
+/** Seal requires the long-lived owner secret key; there is no ephemeral-identity fallback. */
+export async function seal(text, heirPublicKeyHex, {
+  ownerSecretKeyHex, threshold = 3, shares = 5
+} = {}) {
   if (!Number.isInteger(threshold) || !Number.isInteger(shares) ||
       threshold < 2 || shares < threshold || shares > 255) {
     throw new RangeError('require 2 <= threshold <= shares <= 255');
   }
+  const ownerSecretKey = fromHex(ownerSecretKeyHex);
+  if (ownerSecretKey.length !== 32) throw new Error('owner secret key must be 32 bytes');
+  const ownerPublicKey = toHex(ed25519.getPublicKey(ownerSecretKey));
   const key = rand(32);
-  const box = await aesSeal(key, enc.encode(text), AAD);
-  const parts = await split(key, shares, threshold);
-  let heirBlob = null;
-  if (heirPublicKeyHex) {
-    const { cipherText, sharedSecret } = ml_kem768.encapsulate(fromHex(heirPublicKeyHex));
-    heirBlob = { kem: toHex(cipherText), ...(await aesSeal(sharedSecret, key, AAD)) };
-    sharedSecret.fill(0);
-  }
-
-  const sk = ed25519.utils.randomSecretKey();
-  const pkg = {
-    v: 3,
-    packageId: toHex(rand(16)),
-    threshold,
-    ...box,
-    signerPublicKey: toHex(ed25519.getPublicKey(sk))
-  };
-  const signed = parts.map((part) => {
-    const shareHex = toHex(part);
-    return `${shareHex}:${toHex(ed25519.sign(shareMsg(pkg, shareHex), sk))}`;
-  });
-  sk.fill(0);
-  key.fill(0);
-  return { package: pkg, shares: signed, heirBlob };
-}
-
-// The signature binds the share to the complete public package envelope, not just its IV.
-const shareMsg = (pkg, shareHex) => enc.encode([
-  'renaissance-v3-share',
-  pkg.v,
-  pkg.packageId,
-  pkg.threshold,
-  pkg.iv,
-  pkg.ct,
-  pkg.signerPublicKey,
-  shareHex
-].join('|'));
-
-function validatePackage(pkg) {
-  if (!pkg || pkg.v !== 3 || typeof pkg.packageId !== 'string' ||
-      !/^[0-9a-f]{32}$/i.test(pkg.packageId) ||
-      !Number.isInteger(pkg.threshold) || pkg.threshold < 2 || pkg.threshold > 255 ||
-      typeof pkg.signerPublicKey !== 'string' ||
-      fromHex(pkg.signerPublicKey).length !== 32 ||
-      fromHex(pkg.iv).length !== 12 || fromHex(pkg.ct).length < 16) {
-    throw new Error('invalid package metadata');
+  try {
+    const box = await aesSeal(key, enc.encode(text), AAD);
+    const parts = await split(key, shares, threshold);
+    let heirBlob = null;
+    if (heirPublicKeyHex) {
+      const { cipherText, sharedSecret } = ml_kem768.encapsulate(fromHex(heirPublicKeyHex));
+      try {
+        heirBlob = { kem: toHex(cipherText), ...(await aesSeal(sharedSecret, key, AAD)) };
+      } finally {
+        sharedSecret.fill(0);
+      }
+    }
+    const pkg = {
+      v: 3,
+      packageId: toHex(rand(16)),
+      threshold,
+      ...box,
+      ownerPublicKey,
+      ownerSignature: ''
+    };
+    pkg.ownerSignature = toHex(ed25519.sign(manifestMessage(pkg), ownerSecretKey));
+    const signedShares = parts.map((part) => {
+      const shareHex = toHex(part);
+      return `${shareHex}:${toHex(ed25519.sign(shareMessage(pkg, shareHex), ownerSecretKey))}`;
+    });
+    return { package: pkg, shares: signedShares, heirBlob };
+  } finally {
+    key.fill(0);
+    ownerSecretKey.fill(0);
   }
 }
 
-/** Verify signatures and reject duplicate share material. */
-export function verifyShares(pkg, signedShares) {
+/** Verify owner-authenticated package metadata and every supplied share. */
+export function verifyShares(pkg, signedShares, trustedOwnerPublicKeyHex) {
   const valid = [], invalid = [], seen = new Set();
-  try { validatePackage(pkg); }
+  try { validatePackage(pkg, trustedOwnerPublicKeyHex); }
   catch (e) { return { valid, invalid: [{ index: -1, reason: e.message }] }; }
   if (!Array.isArray(signedShares)) {
     return { valid, invalid: [{ index: -1, reason: 'shares must be an array' }] };
@@ -100,14 +130,14 @@ export function verifyShares(pkg, signedShares) {
   signedShares.forEach((entry, index) => {
     try {
       if (typeof entry !== 'string') throw new Error('share must be a string');
-      const pieces = entry.trim().replace(/^Share \d+:\s*/, '').split(':');
+      const pieces = entry.trim().replace(/^Share \\d+:\\s*/, '').split(':');
       if (pieces.length !== 2) throw new Error('malformed signed share');
       const [shareHex, sigHex] = pieces;
       const share = fromHex(shareHex), sig = fromHex(sigHex);
       if (share.length < 2 || sig.length !== 64) throw new Error('invalid share or signature length');
       if (seen.has(shareHex.toLowerCase())) throw new Error('duplicate share');
-      if (!ed25519.verify(sig, shareMsg(pkg, shareHex.toLowerCase()), fromHex(pkg.signerPublicKey))) {
-        throw new Error('bad signature');
+      if (!ed25519.verify(sig, shareMessage(pkg, shareHex.toLowerCase()), fromHex(pkg.ownerPublicKey))) {
+        throw new Error('bad owner signature');
       }
       seen.add(shareHex.toLowerCase());
       valid.push(shareHex.toLowerCase());
@@ -124,9 +154,9 @@ export class TamperError extends Error {
   }
 }
 
-/** Recover with any threshold distinct, authenticated shares. */
-export async function openWithShares(pkg, signedShares) {
-  const { valid, invalid } = verifyShares(pkg, signedShares);
+/** Recover with any threshold distinct shares and the independently pinned owner public key. */
+export async function openWithShares(pkg, signedShares, trustedOwnerPublicKeyHex) {
+  const { valid, invalid } = verifyShares(pkg, signedShares, trustedOwnerPublicKeyHex);
   if (invalid.length) throw new TamperError(invalid);
   if (valid.length < pkg.threshold) throw new Error(`need ${pkg.threshold} distinct shares`);
   const key = await combine(valid.map(fromHex));
@@ -137,9 +167,9 @@ export async function openWithShares(pkg, signedShares) {
   }
 }
 
-/** Open the heir escrow. Release timing must be enforced by an external custodian. */
-export async function openAsHeir(pkg, heirBlob, heirSecretKeyHex) {
-  validatePackage(pkg);
+/** Open heir escrow only after verifying the independently pinned owner identity. */
+export async function openAsHeir(pkg, heirBlob, heirSecretKeyHex, trustedOwnerPublicKeyHex) {
+  validatePackage(pkg, trustedOwnerPublicKeyHex);
   if (!heirBlob || typeof heirBlob.kem !== 'string') throw new Error('invalid heir escrow');
   const sharedSecret = ml_kem768.decapsulate(fromHex(heirBlob.kem), fromHex(heirSecretKeyHex));
   let key;
