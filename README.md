@@ -186,7 +186,7 @@ The current CI workflow uses Node 22 and currently installs dependencies with `n
 
 ## Current verification snapshot
 
-This status is tied to PR #5 head `9e378420ed3c5e154ab0c6ec73242524bbbd729c` on branch `rc1.3-cross-language-shamir-fixtures`:
+This implementation CI snapshot is tied to PR #5 head `9e378420ed3c5e154ab0c6ec73242524bbbd729c` on branch `rc1.3-cross-language-shamir-fixtures`. PR #5 has since merged into `rc1.0-authenticated-recovery`; it did not merge to `main`.
 
 | Workflow | Run | Result | Meaning |
 |---|---:|---|---|
@@ -195,7 +195,7 @@ This status is tied to PR #5 head `9e378420ed3c5e154ab0c6ec73242524bbbd729c` on 
 
 The JavaScript golden-vector assertion previously reported recovered byte `0x3d` where the fixture expected `0x42`. The current run's job summary confirms that the test step still fails. Therefore the candidate vector is not accepted as valid evidence, and cross-language recovery remains **unverified**. Native CI success does not validate JavaScript behavior or native↔JavaScript interoperability.
 
-Local npm/CMake commands were **NOT RUN** in the authoring environment. The current PR #5 remains open and draft. No merge to `main` is represented by this README update.
+Local npm/CMake commands were **NOT RUN** in the authoring environment. PR #5 is merged into the `rc1.0-authenticated-recovery` integration branch, not `main`. This README documentation commit is a separate follow-up on `rc1.3-cross-language-shamir-fixtures`; CI has not yet been observed for this documentation commit.
 
 ## Required work before production consideration
 
