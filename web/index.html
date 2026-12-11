@@ -2,7 +2,7 @@
 <title>Renaissance Protocol</title>
 <link rel="stylesheet" href="styles.css"></head><body>
 <h1>Renaissance Protocol</h1>
-<p><small>C++ to WebAssembly reference engine: OTP, SHA-256, Shamir 3-of-5, Dead Man's Float. Runs locally. Not audited.</small></p>
+<p><small>Legacy C++/WebAssembly research demo: OTP XOR, SHA-256, Shamir 3-of-5, simulated Float states. Not the authenticated v3 engine; not audited.</small></p>
 <div class="tabs">
 <div class="tab active" onclick="showTab('encrypt',this)">1. Encrypt &amp; Split</div>
 <div class="tab" onclick="showTab('recover',this)">2. Recover</div>
@@ -11,7 +11,7 @@
 <div id="encrypt" class="panel"><h2>Encrypt &amp; Split</h2>
 <label>Binary option payload</label><input id="payload" value="CALL_BTC_USD_STRIKE_65000_EXPIRY_60S">
 <button id="btnSeal">Hash, encrypt, split into 5 shares</button>
-<p>SHA-256:</p><pre id="hashOut">--</pre><p>OTP ciphertext (hex):</p><pre id="ctOut">--</pre><p>OTP key (hex, keep secret; this is what the shares protect):</p><pre id="keyOut">--</pre><p>Shares (hex):</p><pre id="sharesOut">--</pre></div>
+<p>SHA-256:</p><pre id="hashOut">--</pre><p>OTP ciphertext (hex):</p><pre id="ctOut">--</pre><p>Root key: held temporarily in memory and not displayed. This legacy demo uses OTP XOR, not AES-GCM.</p><p>Shares (hex):</p><pre id="sharesOut">--</pre></div>
 <div id="recover" class="panel" style="display:none"><h2>Recover (locked out)</h2>
 <label>Paste any 3 shares, one per line</label><textarea id="sharesIn" rows="4"></textarea>
 <button id="btnRecover">Reconstruct key and decrypt</button><pre id="recoverOut">--</pre></div>
