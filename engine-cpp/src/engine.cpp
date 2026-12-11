@@ -110,9 +110,13 @@ void validate_serializable(const SealedPackage& sealed) {
         throw std::invalid_argument("invalid package envelope field size");
     std::set<unsigned> coordinates;
     for (const auto& entry : sealed.signed_shares) {
-        const auto parsed = parse_share(entry);
-        if (parsed.bytes.size() != 33 || !coordinates.insert(parsed.bytes[0]).second ||
-            parsed.bytes[0] == 0)
+        const auto separator = entry.find(':');
+        if (separator == std::string::npos || entry.find(':', separator + 1) != std::string::npos)
+            throw std::invalid_argument("malformed serialized share");
+        const auto share_bytes = from_hex(entry.substr(0, separator));
+        const auto signature = from_hex(entry.substr(separator + 1));
+        if (share_bytes.size() != 33 || signature.size() != 64 ||
+            !coordinates.insert(share_bytes[0]).second || share_bytes[0] == 0)
             throw std::invalid_argument("invalid or duplicate serialized share");
     }
 }
