@@ -5,8 +5,7 @@
 **Document status:** RC1 engineering paper — implementation-aligned, not a security certification  
 **JavaScript reference:** `reference-js/`  
 **Native C++ runtime:** `engine-cpp/`  
-**Current review branch:** `rc1.6-native-js-shamir-interoperability`  
-**Current milestone:** Adds a dedicated test executable and CI workflow for bidirectional randomized Shamir share exchange. Exact-head workflow results are pending; this milestone is not considered verified until that run passes.
+**Current milestone:** RC1.6 bidirectional randomized Shamir primitive exchange passed GitHub Actions on PR #9 head `fe814c3b693ca704a9ba2f0740b987bba3e73ffd`. Interoperability run `48693169445` (#9), JavaScript run `48693169454` (#20), native C++ run `48693169463` (#29), and legacy WASM hardening run `48693169576` (#18) all succeeded. The interoperability job log records both directions recovering all ten 3-of-5 subsets. Actions checked out PR merge ref `8d9176e5033f11777a61cfddfe7b3087cff1aad1`.
 
 ---
 
@@ -86,7 +85,7 @@ The native target does **not** yet implement ML-KEM-768 heir escrow. That recove
 
 The native Shamir share representation is `[y-bytes | x]`, matching the JavaScript `shamir-secret-sharing` layout. Both implementations target GF(256) with polynomial x^8 + x^4 + x^3 + x + 1. The JavaScript implementation chooses unique nonzero coordinates; the native implementation chooses distinct nonzero coordinates. RC1.6 adds a real bidirectional randomized exchange workflow: native-generated shares are passed to the JavaScript package's `combine()` function, and JavaScript-generated shares are passed to the native runtime's internal reconstruction path. Each direction checks all ten 3-of-5 subsets against the originating 32-byte secret. The native test hooks are compiled into a dedicated test executable and are not part of the normal runtime library.
 
-A passing RC1.6 workflow would establish Shamir primitive wire compatibility for these implementations and tested parameters. It would not establish compatibility of Ed25519 signed-share envelopes, package manifests, AES-GCM ciphertext, ML-KEM heir escrow, or complete package recovery. Those require separate fixtures and tests.
+The passing RC1.6 workflow establishes Shamir primitive wire compatibility for these implementations and tested 3-of-5 parameters. It would not establish compatibility of Ed25519 signed-share envelopes, package manifests, AES-GCM ciphertext, ML-KEM heir escrow, or complete package recovery. Those require separate fixtures and tests.
 
 The native runtime includes a bounded, versioned `RNPACK3` binary envelope for package metadata and signed shares, with strict decoding limits and malformed/trailing-input rejection. This is serialization framing, not encryption at rest. The API remains in-memory UTF-8; bounded streaming payload I/O, crash-safe storage, persistent key custody, native heir escrow, and a production service layer remain future work.
 
